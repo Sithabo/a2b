@@ -1,12 +1,18 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { LucideIcon } from 'lucide-react-native';
 import { parsePhone, markets, type MarketCode } from '@a2b/core';
 import { apiErrorMessage } from '@a2b/api-client';
 import { Badge, Button, colors, layout, radius, spacing, Text } from '@a2b/ui';
 import { useAppSession } from '../session/session_context.tsx';
-import { PhoneField } from './phone_field.tsx';
+import { PhoneField, US_PHONE } from './phone_field.tsx';
+
+/**
+ * Beta builds show a "Testing from the US?" link so testers on the API's
+ * OTP_TESTER_PHONES list can sign in with a +1 number. Off unless the build sets it.
+ */
+const US_TESTER_SIGNIN = process.env.EXPO_PUBLIC_US_TESTER_SIGNIN === '1';
 
 export interface PhoneSignInScreenProps {
   icon: LucideIcon;
@@ -27,15 +33,21 @@ export function PhoneSignInScreen({ icon: Icon, eyebrow, title, subtitle, onCode
   const [number, setNumber] = useState('');
   const [error, setError] = useState('');
   const [isSending, setIsSending] = useState(false);
+  const [usNumber, setUsNumber] = useState(false);
 
   const handleSend = async () => {
-    // "+1 405…" parses as written; anything else is read as a number in the chosen country
-    const phone = parsePhone(number, markets[market]);
+    // "+1 405…" parses as written; anything else is read as a number in the chosen
+    // country, or as a US number in tester mode
+    const typed = number.trim();
+    const input = usNumber && !typed.startsWith('+') ? `${US_PHONE.callingCode}${typed}` : typed;
+    const phone = parsePhone(input, markets[market]);
     if (!phone) {
       setError(
-        number.trim().startsWith('+')
-          ? 'Enter a valid mobile number including the country code'
-          : `Enter a valid ${markets[market].name} mobile number`
+        usNumber
+          ? 'Enter a valid US mobile number'
+          : typed.startsWith('+')
+            ? 'Enter a valid mobile number including the country code'
+            : `Enter a valid ${markets[market].name} mobile number`
       );
       return;
     }
@@ -80,7 +92,24 @@ export function PhoneSignInScreen({ icon: Icon, eyebrow, title, subtitle, onCode
               setError('');
             }}
             error={error}
+            usNumber={usNumber}
           />
+          {US_TESTER_SIGNIN && (
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => {
+                setUsNumber((on) => !on);
+                setNumber('');
+                setError('');
+              }}
+              hitSlop={spacing.sm}
+              style={styles.testerLink}
+            >
+              <Text variant="bodySm" tone="secondary" style={styles.underline}>
+                {usNumber ? 'Use a Guyana or Uganda number instead' : 'Testing from the US? Use a US number'}
+              </Text>
+            </Pressable>
+          )}
 
           <Button title="Send verification code" onPress={handleSend} loading={isSending} disabled={!number.trim()} />
           {footer}
@@ -95,6 +124,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: layout.gutter, gap: spacing['2xl'], flexGrow: 1, justifyContent: 'center' },
   hero: { alignItems: 'center', gap: spacing.md },
+  testerLink: { alignSelf: 'center', marginTop: -spacing.md },
+  underline: { textDecorationLine: 'underline' },
   iconTile: {
     width: 72,
     height: 72,
