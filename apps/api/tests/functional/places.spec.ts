@@ -268,6 +268,57 @@ test.group('Pins dropped on the map', (group) => {
     })
   })
 
+  test('Plus Codes never become the place name', async ({ assert }) => {
+    const component = { short_name: 'GY', types: ['country', 'political'] }
+    const plusCodeFirst = fakeFetch(() => ({
+      status: 'OK',
+      results: [
+        {
+          place_id: 'GhIJplus',
+          types: ['plus_code'],
+          formatted_address: '6FXJ+CRP, New Amsterdam, Guyana',
+          address_components: [component],
+        },
+        {
+          place_id: 'ChIJmain',
+          types: ['route'],
+          formatted_address: 'Main Street, New Amsterdam, Guyana',
+          address_components: [component],
+        },
+      ],
+    }))
+    const preferred = await new GooglePlacesDriver('k', plusCodeFirst.impl).reverseGeocode(
+      6.2486,
+      -57.5179,
+      'GY'
+    )
+    assert.deepInclude(preferred, {
+      id: 'google:ChIJmain',
+      name: 'Main Street',
+      address: 'Main Street, New Amsterdam, Guyana',
+    })
+
+    // Only a code-prefixed address available: the code is dropped from it
+    const prefixedOnly = fakeFetch(() => ({
+      status: 'OK',
+      results: [
+        {
+          place_id: 'ChIJcode',
+          types: ['street_address'],
+          formatted_address: 'RR7M+9VG, Main St, Georgetown, Guyana',
+          address_components: [component],
+        },
+      ],
+    }))
+    const stripped = await new GooglePlacesDriver('k', prefixedOnly.impl).reverseGeocode(
+      6.8133,
+      -58.165,
+      'GY'
+    )
+    assert.equal(stripped?.name, 'Main St')
+    assert.equal(stripped?.address, 'Main St, Georgetown, Guyana')
+  })
+
   test('the driver refuses another country and reports Google errors', async ({ assert }) => {
     const ve = fakeFetch(() => geocoded('VE'))
     assert.isNull(await new GooglePlacesDriver('k', ve.impl).reverseGeocode(6.5, -61, 'GY'))
