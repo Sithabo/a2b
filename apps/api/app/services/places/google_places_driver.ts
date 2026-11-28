@@ -27,8 +27,18 @@ interface GeocodeResponse {
   results?: {
     place_id: string
     formatted_address?: string
+    types?: string[]
     address_components?: { short_name?: string; types?: string[] }[]
   }[]
+}
+
+/** An Open Location Code ("Plus Code"), e.g. "6FXJ+CRP": a grid reference, not a name. */
+const PLUS_CODE = /^[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{0,3}$/i
+
+/** "6FXJ+CRP, Main Street, New Amsterdam, Guyana" → "Main Street, New Amsterdam, Guyana". */
+function withoutPlusCode(address: string) {
+  const parts = address.split(',').map((part) => part.trim())
+  return (PLUS_CODE.test(parts[0] ?? '') ? parts.slice(1) : parts).join(', ')
 }
 
 /**
@@ -108,11 +118,14 @@ export default class GooglePlacesDriver implements PlacesDriver {
     const body = (await response.json()) as GeocodeResponse
     if (body.status === 'ZERO_RESULTS') return null
     if (body.status !== 'OK') throw new Error(`Google reverse geocoding failed (${body.status})`)
-    const best = body.results?.[0]
+    // Where street addressing is sparse, Google's first result is often just a
+    // Plus Code; prefer the most specific result that is a real address
+    const results = body.results ?? []
+    const best = results.find((r) => !r.types?.includes('plus_code')) ?? results[0]
     if (!best) return null
     const country = best.address_components?.find((c) => c.types?.includes('country'))?.short_name
     if (!country || country.toUpperCase() !== market) return null
-    const address = best.formatted_address ?? ''
+    const address = withoutPlusCode(best.formatted_address ?? '')
     return {
       id: `google:${best.place_id}`,
       // "Lot 12 Water Street, Georgetown, Guyana" → "Lot 12 Water Street"
