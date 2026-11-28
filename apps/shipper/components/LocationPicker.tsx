@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Pressable, StyleSheet, ViewStyle } from "react-native";
 import { MapPin, Circle, ArrowDownUp, Plus } from "lucide-react-native";
-import { IconButton, Text, TextField, colors, radius, spacing } from "@a2b/ui";
+import { IconButton, Text, TextField, colors, layout, radius, spacing } from "@a2b/ui";
 import { useMarket } from "@/store/useMarket";
 
 export interface LocationPickerProps {
@@ -47,11 +47,11 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
             <Pressable
               onPress={onPressStart}
               accessibilityRole="button"
-              accessibilityLabel={`Start location${startLocation ? `, ${startLocation}` : ""}`}
+              accessibilityLabel={`Pickup${startLocation ? `, ${startLocation}` : ""}`}
               style={({ pressed }) => [styles.inputSectionPressable, pressed && { opacity: 0.85 }]}
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
-              <Text variant="label" tone="muted">START LOCATION</Text>
+              <Text variant="label" tone="muted">PICKUP</Text>
               <Text
                 variant={startLocation ? "h3" : "body"}
                 color={startLocation ? colors.primary : colors.textPlaceholder}
@@ -61,7 +61,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
             </Pressable>
           ) : (
             <TextField
-              label="START LOCATION"
+              label="PICKUP"
               value={startLocation}
               onChangeText={onChangeStart}
               placeholder={startExample}
@@ -72,11 +72,11 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
             <Pressable
               onPress={onPressEnd}
               accessibilityRole="button"
-              accessibilityLabel={`Where${endLocation ? `, ${endLocation}` : ""}`}
+              accessibilityLabel={`Drop-off${endLocation ? `, ${endLocation}` : ""}`}
               style={({ pressed }) => [styles.inputSectionPressable, pressed && { opacity: 0.85 }]}
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
-              <Text variant="label" tone="muted">WHERE</Text>
+              <Text variant="label" tone="muted">DROP-OFF</Text>
               <Text
                 variant={endLocation ? "h3" : "body"}
                 color={endLocation ? colors.primary : colors.textPlaceholder}
@@ -86,10 +86,10 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
             </Pressable>
           ) : (
             <TextField
-              label="WHERE"
+              label="DROP-OFF"
               value={endLocation}
               onChangeText={onChangeEnd}
-              placeholder="e.g. San Antonio, TX"
+              placeholder={endExample}
             />
           )}
         </View>
@@ -97,20 +97,22 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
         {/* Floating Swap Button */}
         <IconButton
           icon={ArrowDownUp}
+          size={layout.touchMin}
           accessibilityLabel="Swap start and destination"
           onPress={() => onSwap?.()}
           style={styles.swapButton}
         />
 
-        {/* Floating Add Button */}
-        <IconButton
-          icon={Plus}
-          accessibilityLabel="Add stop"
-          variant="plain"
-          size={32}
-          onPress={() => onAddStop?.()}
-          style={styles.addButton}
-        />
+        {onAddStop && (
+          <IconButton
+            icon={Plus}
+            accessibilityLabel="Add stop"
+            variant="plain"
+            size={layout.touchMin}
+            onPress={onAddStop}
+            style={styles.addButton}
+          />
+        )}
       </View>
     </View>
   );
@@ -145,8 +147,10 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "space-between",
     gap: spacing["2xl"],
+    paddingRight: layout.touchMin + spacing.md,
   },
   inputSectionPressable: {
+    minHeight: layout.touchMin,
     gap: spacing.xs,
     paddingVertical: spacing.xs,
     marginVertical: -spacing.xs,
@@ -155,7 +159,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: 0,
     top: "50%",
-    transform: [{ translateY: -20 }],
+    transform: [{ translateY: -layout.touchMin / 2 }],
     zIndex: 10,
   },
   addButton: {
