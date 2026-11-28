@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { DoorOpen, LogOut, Pencil, ShieldCheck } from "lucide-react-native";
 import { apiErrorMessage } from "@a2b/api-client";
 import { getMarket } from "@a2b/core";
-import { Avatar, confirmAction } from "@a2b/features";
+import { Avatar, confirmAction, notify } from "@a2b/features";
 import { Badge, Button, Card, colors, ScreenScroll, spacing, Text } from "@a2b/ui";
 import { api, session, useSession } from "@/lib/session";
 
@@ -39,13 +39,20 @@ export default function AccountScreen() {
       await api.fleetInvites.leave({});
       await session.refreshUser();
     } catch (err) {
-      Alert.alert("Couldn't leave the fleet", apiErrorMessage(err));
+      notify("Couldn't leave the fleet", apiErrorMessage(err));
     } finally {
       setIsLeaving(false);
     }
   };
 
   const handleSignOut = async () => {
+    const confirmed = await confirmAction({
+      title: "Sign out?",
+      message: "You'll need a new verification code to sign back in.",
+      confirmLabel: "Sign out",
+      destructive: true,
+    });
+    if (!confirmed) return;
     await api.auth.logout({}).catch(() => {}); // revoke the token server-side when online
     await signOut(); // the root layout routes back to sign-in
   };

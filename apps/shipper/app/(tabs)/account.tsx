@@ -9,7 +9,6 @@ import {
   Platform,
   Switch,
   LayoutAnimation,
-  Alert,
   ActivityIndicator,
 } from "react-native";
 import { useRouter } from "expo-router";
@@ -19,7 +18,7 @@ import { useUserProfile } from "@/store/useShipperProfile";
 import { useMarket } from "@/store/useMarket";
 import { isValidTaxId } from "@a2b/core";
 import { apiErrorMessage, type Data } from "@a2b/api-client";
-import { Avatar, confirmAction, emailSupport } from "@a2b/features";
+import { Avatar, confirmAction, emailSupport, notify } from "@a2b/features";
 import { supportContext } from "@/lib/support";
 import { api, session, useSession } from "@/lib/session";
 import {
@@ -78,6 +77,13 @@ export default function AccountScreen() {
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
   const handleLogout = async () => {
+    const confirmed = await confirmAction({
+      title: "Log out?",
+      message: "You'll need a new verification code to sign back in.",
+      confirmLabel: "Log Out",
+      destructive: true,
+    });
+    if (!confirmed) return;
     await api.auth.logout({}).catch(() => {}); // revoke the token server-side when online
     await signOut(); // the root layout routes back to sign-in
   };
@@ -97,7 +103,7 @@ export default function AccountScreen() {
       await api.me.destroy({});
       await signOut();
     } catch (err) {
-      Alert.alert("Couldn't delete account", apiErrorMessage(err));
+      notify("Couldn't delete account", apiErrorMessage(err));
     } finally {
       setIsDeletingAccount(false);
     }
@@ -126,7 +132,7 @@ export default function AccountScreen() {
 
     const asset = result.assets[0];
     if (asset.fileSize && asset.fileSize > MAX_AVATAR_BYTES) {
-      Alert.alert("Photo too large", "Choose a photo under 5 MB.");
+      notify("Photo too large", "Choose a photo under 5 MB.");
       return;
     }
     const mimeType = asset.mimeType ?? "image/jpeg";
@@ -139,7 +145,7 @@ export default function AccountScreen() {
       });
       setUser(data);
     } catch (err) {
-      Alert.alert("Couldn't update your photo", apiErrorMessage(err));
+      notify("Couldn't update your photo", apiErrorMessage(err));
     } finally {
       setPhotoBusy(null);
     }
@@ -157,7 +163,7 @@ export default function AccountScreen() {
       const { data } = await api.avatars.destroy({});
       setUser(data);
     } catch (err) {
-      Alert.alert("Couldn't remove your photo", apiErrorMessage(err));
+      notify("Couldn't remove your photo", apiErrorMessage(err));
     } finally {
       setPhotoBusy(null);
     }
@@ -188,7 +194,7 @@ export default function AccountScreen() {
       setUser({ ...data, ...me });
       setIsEditModalVisible(false);
     } catch (err) {
-      Alert.alert("Couldn't save", apiErrorMessage(err));
+      notify("Couldn't save", apiErrorMessage(err));
     } finally {
       setIsSaving(false);
     }

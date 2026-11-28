@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { Alert, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { Camera, CheckCircle2, Circle, FileText, ImageUp, ShieldCheck } from "lucide-react-native";
 import { apiErrorMessage, type Data } from "@a2b/api-client";
 import { getMarket, type DriverDocumentRequirement } from "@a2b/core";
-import { AuthImage, QueryFallback } from "@a2b/features";
+import { AuthImage, notify, QueryFallback } from "@a2b/features";
 import { Badge, Button, Card, colors, radius, ScreenHeader, ScreenScroll, spacing, Text } from "@a2b/ui";
 import { useDriverDocuments, useUploadDriverDocument } from "@/lib/queries";
 import { useSession } from "@/lib/session";
@@ -25,7 +25,7 @@ export default function VerificationScreen() {
         ? await ImagePicker.requestCameraPermissionsAsync()
         : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert(
+      notify(
         "Permission needed",
         source === "camera" ? "Allow camera access to photograph your document." : "Allow photo access to choose a picture."
       );
@@ -44,7 +44,7 @@ export default function VerificationScreen() {
         file: { uri: asset.uri, name: asset.fileName ?? `${requirement.id}.jpg`, mimeType: asset.mimeType ?? "image/jpeg" },
       },
       {
-        onError: (err) => Alert.alert("Upload failed", apiErrorMessage(err)),
+        onError: (err) => notify("Upload failed", apiErrorMessage(err)),
         onSettled: () => setUploadingId(null),
       }
     );

@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Alert, Linking, Platform, StyleSheet, View } from "react-native";
+import { Linking, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Clock, Phone, UserPlus, Users } from "lucide-react-native";
 import { apiErrorMessage, type Data } from "@a2b/api-client";
-import { Avatar, confirmAction, QueryFallback } from "@a2b/features";
+import { Avatar, confirmAction, notify, QueryFallback } from "@a2b/features";
 import {
   Badge,
   Button,
@@ -43,9 +43,7 @@ export default function DriversScreen() {
       await api.fleets.cancelInvite({ params: { id: invite.id } });
       await invalidate(keys.invites);
     } catch (err) {
-      const message = apiErrorMessage(err);
-      if (Platform.OS === "web") globalThis.alert?.(message);
-      else Alert.alert("Couldn't cancel the invite", message);
+      notify("Couldn't cancel the invite", apiErrorMessage(err));
     } finally {
       setCancellingId(null);
     }
