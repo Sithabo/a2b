@@ -323,7 +323,7 @@ test.group('Pins dropped on the map', (group) => {
     const ve = fakeFetch(() => geocoded('VE'))
     assert.isNull(await new GooglePlacesDriver('k', ve.impl).reverseGeocode(6.5, -61, 'GY'))
     const none = fakeFetch(() => ({ status: 'ZERO_RESULTS', results: [] }))
-    assert.isNull(await new GooglePlacesDriver('k', none.impl).reverseGeocode(0, -40, 'GY'))
+    assert.isUndefined(await new GooglePlacesDriver('k', none.impl).reverseGeocode(0, -40, 'GY'))
     const denied = fakeFetch(() => ({ status: 'REQUEST_DENIED' }))
     await assert.rejects(
       () => new GooglePlacesDriver('k', denied.impl).reverseGeocode(6.8, -58.1, 'GY'),
@@ -350,6 +350,37 @@ test.group('Pins dropped on the map', (group) => {
     assert.isTrue(found.isPort)
     assert.equal(found.name, 'Wharf Road')
     assert.equal(found.latitude, Number(lat.toFixed(5)))
+  })
+
+  test('a remote spot Google only knows by its Plus Code has no address, not another country', async ({
+    assert,
+  }) => {
+    // What Google returns for interior Essequibo: one Plus Code, no country
+    const { impl } = fakeFetch(() => ({
+      status: 'OK',
+      results: [{ place_id: 'GhIJrural', types: ['plus_code'], formatted_address: '68V36C22+22' }],
+    }))
+    assert.isUndefined(await new GooglePlacesDriver('k', impl).reverseGeocode(7.2, -58.6, 'GY'))
+  })
+
+  test('a remote pin inside the country is accepted and labelled', async ({ assert }) => {
+    const provider = fakeProvider({ reverseGeocode: async () => undefined })
+    const near = await placeAt('GY', town.latitude + 0.001, town.longitude, provider)
+    assert.include(near.name, town.name)
+
+    const interior = await placeAt('GY', 4.5, -59.0, provider)
+    assert.equal(interior.name, 'Pinned location')
+    assert.equal(interior.address, '4.5, -59')
+    assert.deepInclude(interior, { latitude: 4.5, longitude: -59 })
+  })
+
+  test('without an address, a pin outside the country box is still refused', async ({ assert }) => {
+    const unknown = fakeProvider({ reverseGeocode: async () => undefined })
+    // Atlantic, north-east of Georgetown: no address and outside Guyana
+    await assert.rejects(() => placeAt('GY', 9.5, -55.0, unknown), /isn't in Guyana/)
+    // Catalog-only mode (no provider) checks the box too
+    await assert.rejects(() => placeAt('GY', 10.48, -66.9, null), /isn't in Guyana/)
+    await assert.rejects(() => placeAt('UG', -1.29, 36.82, null), /isn't in Uganda/)
   })
 
   test('a pin outside the market is refused', async ({ assert }) => {
