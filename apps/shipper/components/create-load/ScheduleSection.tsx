@@ -1,16 +1,23 @@
 import React, { useState } from "react";
 import { View, Pressable, StyleSheet } from "react-native";
 import { CalendarDays, Clock, Lock, Info } from "lucide-react-native";
-import DateTimePicker from "@react-native-community/datetimepicker";
+import DateTimePicker, {
+  type DateTimePickerEvent,
+} from "@react-native-community/datetimepicker";
 import { toPickerValue } from "@a2b/core";
 import { Text, colors, layout, radius, spacing } from "@a2b/ui";
 import { useMarket } from "@/store/useMarket";
 
 interface DateTimePickerSectionProps {
+  errors?: Partial<
+    Record<"pickupDate" | "pickupWindow" | "deliveryDate" | "time", string>
+  >;
   pickupDate: Date | null;
   setPickupDate: (date: Date | null) => void;
   pickupWindow: "EARLY_MORNING" | "MID_DAY" | "AFTERNOON" | null;
-  setPickupWindow: (window: "EARLY_MORNING" | "MID_DAY" | "AFTERNOON" | null) => void;
+  setPickupWindow: (
+    window: "EARLY_MORNING" | "MID_DAY" | "AFTERNOON" | null,
+  ) => void;
   deliveryDate: Date | null;
   setDeliveryDate: (date: Date | null) => void;
   time: Date | null;
@@ -18,7 +25,8 @@ interface DateTimePickerSectionProps {
   isImportFlow: boolean;
 }
 
-export const DateTimePickerSection: React.FC<DateTimePickerSectionProps> = ({
+export function ScheduleSection({
+  errors = {},
   pickupDate,
   setPickupDate,
   pickupWindow,
@@ -28,14 +36,16 @@ export const DateTimePickerSection: React.FC<DateTimePickerSectionProps> = ({
   time,
   setTime,
   isImportFlow,
-}) => {
+}: DateTimePickerSectionProps) {
   const market = useMarket();
   // Picker values show the market's wall clock, so "now" is the market's now
   const marketNow = toPickerValue(new Date(), market);
   // Picker visibility state
-  const [showPicker, setShowPicker] = useState<"pickup" | "delivery" | "time" | null>(null);
+  const [showPicker, setShowPicker] = useState<
+    "pickup" | "delivery" | "time" | null
+  >(null);
 
-  const onChange = (event: any, selectedDate?: Date) => {
+  const onChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
     if (event.type === "dismissed") {
       setShowPicker(null);
       return;
@@ -75,40 +85,56 @@ export const DateTimePickerSection: React.FC<DateTimePickerSectionProps> = ({
 
   return (
     <View style={styles.container}>
-      <Text variant="h3" tone="primary" style={styles.sectionTitle}>Book a load</Text>
-
       {/* 1. Pickup Section (Ready for Pickup) */}
       <View style={styles.sectionCard}>
         <View style={styles.cardHeader}>
           <CalendarDays size={18} color={colors.primary} />
-          <Text variant="bodyStrong" tone="primary">Ready for Pickup</Text>
+          <Text variant="bodyStrong" tone="primary">
+            Ready for Pickup
+          </Text>
         </View>
 
         {/* Date Selector */}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Pickup date, ${formatDate(pickupDate)}`}
-          style={({ pressed }) => [styles.inputRow, pressed && { opacity: 0.85 }]}
+          style={({ pressed }) => [
+            styles.inputRow,
+            pressed && { opacity: 0.85 },
+          ]}
           onPress={() => setShowPicker("pickup")}
         >
           <View style={styles.inputContent}>
-            <Text variant="label" tone="muted">PICKUP DATE</Text>
-            <Text variant="bodyStrong" color={pickupDate ? colors.primary : colors.textPlaceholder}>
+            <Text variant="label" tone="muted">
+              PICKUP DATE
+            </Text>
+            <Text
+              variant="bodyStrong"
+              color={pickupDate ? colors.primary : colors.textPlaceholder}
+            >
               {formatDate(pickupDate)}
             </Text>
           </View>
           <CalendarDays size={18} color={colors.textPlaceholder} />
         </Pressable>
 
+        {errors.pickupDate && (
+          <Text variant="caption" tone="danger">
+            {errors.pickupDate}
+          </Text>
+        )}
+
         {/* Time Window Selector */}
         <View style={styles.timeWindowContainer}>
-          <Text variant="label" tone="muted">PICKUP TIME WINDOW</Text>
-          
+          <Text variant="label" tone="muted">
+            PICKUP TIME WINDOW
+          </Text>
+
           {isImportFlow ? (
             <View style={styles.disabledWindowBox}>
               <Lock size={16} color={colors.textSecondary} />
               <Text variant="bodySm" tone="secondary">
-                Port Standard Hours: 08:00 - 17:00
+                Ready from 08:00 (market time)
               </Text>
             </View>
           ) : (
@@ -128,7 +154,10 @@ export const DateTimePickerSection: React.FC<DateTimePickerSectionProps> = ({
                     ]}
                     onPress={() => setPickupWindow(win.id)}
                   >
-                    <Text variant="bodyStrong" tone={isActive ? "primary" : "secondary"}>
+                    <Text
+                      variant="bodyStrong"
+                      tone={isActive ? "primary" : "secondary"}
+                    >
                       {win.label}
                     </Text>
                   </Pressable>
@@ -138,17 +167,30 @@ export const DateTimePickerSection: React.FC<DateTimePickerSectionProps> = ({
           )}
         </View>
 
+        {errors.pickupWindow && (
+          <Text variant="caption" tone="danger">
+            {errors.pickupWindow}
+          </Text>
+        )}
+
         {/* Micro-copy */}
         <Text variant="caption" tone="muted">
-          Specify the time window when the facility is ready to load. Times are in {market.timezone.label}.
+          Specify the time window when the facility is ready to load. Times are
+          in {market.timezone.label}.
         </Text>
 
         {/* Import Warning Banner */}
         {isImportFlow && (
           <View style={styles.warningBanner}>
             <Info size={16} color={colors.warning} />
-            <Text variant="caption" color={colors.warning} style={styles.warningText}>
-              Note: Port terminal operating hours may differ. Ensure your pickup window aligns with official port gate hours to avoid detention fees.
+            <Text
+              variant="caption"
+              color={colors.warning}
+              style={styles.warningText}
+            >
+              Note: Port terminal operating hours may differ. Ensure your pickup
+              window aligns with official port gate hours to avoid detention
+              fees.
             </Text>
           </View>
         )}
@@ -158,44 +200,74 @@ export const DateTimePickerSection: React.FC<DateTimePickerSectionProps> = ({
       <View style={styles.sectionCard}>
         <View style={styles.cardHeader}>
           <Clock size={18} color={colors.primary} />
-          <Text variant="bodyStrong" tone="primary">Delivery Deadline</Text>
+          <Text variant="bodyStrong" tone="primary">
+            Delivery Deadline
+          </Text>
         </View>
 
         {/* Latest Delivery Date Selector */}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Latest delivery date, ${formatDate(deliveryDate)}`}
-          style={({ pressed }) => [styles.inputRow, pressed && { opacity: 0.85 }]}
+          style={({ pressed }) => [
+            styles.inputRow,
+            pressed && { opacity: 0.85 },
+          ]}
           onPress={() => setShowPicker("delivery")}
         >
           <View style={styles.inputContent}>
-            <Text variant="label" tone="muted">LATEST DELIVERY DATE</Text>
-            <Text variant="bodyStrong" color={deliveryDate ? colors.primary : colors.textPlaceholder}>
+            <Text variant="label" tone="muted">
+              LATEST DELIVERY DATE
+            </Text>
+            <Text
+              variant="bodyStrong"
+              color={deliveryDate ? colors.primary : colors.textPlaceholder}
+            >
               {formatDate(deliveryDate)}
             </Text>
           </View>
           <CalendarDays size={18} color={colors.textPlaceholder} />
         </Pressable>
 
+        {errors.deliveryDate && (
+          <Text variant="caption" tone="danger">
+            {errors.deliveryDate}
+          </Text>
+        )}
+
         {/* Time Not Later Than Selector */}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Time, not later than, ${formatTime(time)}`}
-          style={({ pressed }) => [styles.inputRow, styles.inputRowLast, pressed && { opacity: 0.85 }]}
+          style={({ pressed }) => [
+            styles.inputRow,
+            styles.inputRowLast,
+            pressed && { opacity: 0.85 },
+          ]}
           onPress={() => setShowPicker("time")}
         >
           <View style={styles.inputContent}>
-            <Text variant="label" tone="muted">TIME (NOT LATER THAN)</Text>
-            <Text variant="bodyStrong" color={time ? colors.primary : colors.textPlaceholder}>
+            <Text variant="label" tone="muted">
+              TIME (NOT LATER THAN)
+            </Text>
+            <Text
+              variant="bodyStrong"
+              color={time ? colors.primary : colors.textPlaceholder}
+            >
               {formatTime(time)}
             </Text>
           </View>
           <Clock size={18} color={colors.textPlaceholder} />
         </Pressable>
 
-        {/* Micro-copy */}
+        {errors.time && (
+          <Text variant="caption" tone="danger">
+            {errors.time}
+          </Text>
+        )}
         <Text variant="caption" tone="muted">
-          The latest time the goods must arrive at the destination, in {market.timezone.label}.
+          The latest time the goods must arrive at the destination, in{" "}
+          {market.timezone.label}.
         </Text>
       </View>
 
@@ -228,14 +300,11 @@ export const DateTimePickerSection: React.FC<DateTimePickerSectionProps> = ({
       )}
     </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
   container: {
     gap: spacing.xl,
-  },
-  sectionTitle: {
-    marginBottom: -spacing.sm,
   },
   sectionCard: {
     backgroundColor: colors.surface,

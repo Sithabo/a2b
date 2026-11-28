@@ -5,8 +5,6 @@ import {
   Pressable,
   StyleSheet,
   Modal,
-  Alert,
-  Platform,
 } from "react-native";
 import { confirmAction, notify } from "@a2b/features";
 import { useRouter } from "expo-router";
@@ -152,36 +150,21 @@ export default function DocumentVaultScreen() {
           navigation.dispatch(e.data.action);
         };
 
-        // Alert does nothing in a browser, which would leave the screen stuck. The
-        // browser's dialog is only OK/Cancel, so ask twice: save, else discard, else stay
-        if (Platform.OS === "web") {
-          void (async () => {
-            const save = await confirmAction({
-              title: "Unfinished Import Shipment",
-              message: "Save your progress as a draft? You can complete your document uploads from the dashboard.",
-              confirmLabel: "Save Draft & Exit",
-            });
-            if (save) return saveAndExit();
-            const discard = await confirmAction({
-              title: "Discard this shipment?",
-              message: "Your container ID and documents will be lost.",
-              confirmLabel: "Discard Draft",
-              destructive: true,
-            });
-            if (discard) discardAndExit();
-          })();
-          return;
-        }
-        // Two ways out rather than confirm/cancel, so this stays a native Alert
-        // eslint-disable-next-line no-restricted-syntax
-        Alert.alert(
-          "Unfinished Import Shipment",
-          "Your progress will be saved as a draft. You can complete your document uploads from the dashboard.",
-          [
-            { text: "Discard Draft", style: "destructive", onPress: discardAndExit },
-            { text: "Save Draft & Exit", onPress: saveAndExit },
-          ]
-        );
+        void (async () => {
+          const save = await confirmAction({
+            title: "Unfinished Import Shipment",
+            message: "Save your progress as a draft? You can complete your document uploads from the dashboard.",
+            confirmLabel: "Save Draft & Exit",
+          });
+          if (save) return saveAndExit();
+          const discard = await confirmAction({
+            title: "Discard this shipment?",
+            message: "Your container ID and documents will be lost.",
+            confirmLabel: "Discard Draft",
+            destructive: true,
+          });
+          if (discard) discardAndExit();
+        })();
       }
     });
 
@@ -311,7 +294,7 @@ export default function DocumentVaultScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScreenHeader
         title="Compliance Vault"
-        subtitle="Step 3 of 3: Document Uploads"
+        subtitle="Step 5 of 5: Review & documents"
         onBackPress={() => router.back()}
         rightElement={<Lock size={20} color={colors.primary} />}
       />
@@ -327,9 +310,9 @@ export default function DocumentVaultScreen() {
         <View style={styles.secureBanner}>
           <Shield size={20} color={colors.primary} />
           <View style={styles.secureBannerTextContainer}>
-            <Text variant="bodyStrong" tone="primary">Institutional Level Security</Text>
+            <Text variant="bodyStrong" tone="primary">Import documents</Text>
             <Text variant="caption" tone="primary" style={styles.secureBannerSub}>
-              Documents are stored privately and shared only with your driver, as a digital customs pass, once escrow is funded.
+              Add the documents required for this cargo before posting. They are stored privately and shared only with your driver, once escrow is funded.
             </Text>
           </View>
         </View>
@@ -339,7 +322,7 @@ export default function DocumentVaultScreen() {
           label="Customs Reference / Container ID"
           value={containerId}
           onChangeText={setContainerId}
-          placeholder="e.g. CON-GY-82195"
+          placeholder="Enter your customs reference"
           autoCapitalize="characters"
         />
 
@@ -393,7 +376,7 @@ export default function DocumentVaultScreen() {
                 {doc.id === "go_invest_concession" && (
                   <View style={styles.goInvestWarningCallout}>
                     <Text variant="caption" color={colors.warning}>
-                      ⚠️ <Text variant="caption" color={colors.warning} style={styles.bold}>Warning:</Text> Machinery for this sector qualifies for zero-rated customs tax. Upload your GO-Invest concession approval letter to ensure your driver is not delayed at customs checkpoints over duty disputes.
+                      ⚠️ <Text variant="caption" color={colors.warning} style={styles.bold}>Warning:</Text> Upload the concession approval requested for this cargo. Eligibility is determined by the relevant customs authority.
                     </Text>
                   </View>
                 )}
