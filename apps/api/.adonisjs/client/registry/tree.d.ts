@@ -34,6 +34,7 @@ export interface ApiDefinition {
   places: {
     search: typeof routes['places.search']
     details: typeof routes['places.details']
+    reverse: typeof routes['places.reverse']
   }
   fleets: {
     store: typeof routes['fleets.store']

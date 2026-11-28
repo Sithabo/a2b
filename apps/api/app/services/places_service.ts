@@ -1,6 +1,7 @@
 import logger from '@adonisjs/core/services/logger'
 import {
   customsZoneAt,
+  distanceKm,
   getMarket,
   searchPlaces,
   type MarketCode,
@@ -47,7 +48,16 @@ async function cachedAutocomplete(
 }
 
 /** Test hook: forget cached provider results. */
-export const clearPlacesCache = () => cache.clear()
+export const clearPlacesCache = () => {
+  cache.clear()
+  pinCache.clear()
+}
+
+/** Pins dragged a few centimetres apart are the same address; ~1 m precision. */
+const PIN_PRECISION = 5
+/** Without a provider, a pin is labelled after a known place this close. */
+const NEAR_KNOWN_PLACE_KM = 25
+const pinCache = new Map<string, { at: number; result: PlaceResult | null }>()
 
 /**
  * Places matching what the shipper typed, in their market: our known places
@@ -117,4 +127,59 @@ export async function placeDetailsFor(
   }
   const zone = customsZoneAt(known, { latitude: place.latitude, longitude: place.longitude })
   return { ...place, isPort: !!zone }
+}
+
+/**
+ * The address at a pin the shipper dropped or dragged on the map. The pin keeps
+ * its exact coordinates (the gate or warehouse they pointed at); the provider
+ * only supplies the address. Without a provider, or when it's down, the pin is
+ * labelled after the nearest known place so the shipper can still continue.
+ */
+export async function placeAt(
+  market: MarketCode,
+  latitude: number,
+  longitude: number,
+  provider: PlacesDriver | null = placesProvider
+): Promise<PlaceResult> {
+  const lat = Number(latitude.toFixed(PIN_PRECISION))
+  const lng = Number(longitude.toFixed(PIN_PRECISION))
+  const known = getMarket(market).places
+  const zone = customsZoneAt(known, { latitude: lat, longitude: lng })
+
+  if (provider) {
+    const key = `${market}:${lat},${lng}`
+    const hit = pinCache.get(key)
+    let found: PlaceResult | null | undefined =
+      hit && Date.now() - hit.at < CACHE_TTL_MS ? hit.result : undefined
+    if (found === undefined) {
+      try {
+        found = await provider.reverseGeocode(lat, lng, market)
+        if (pinCache.size >= CACHE_MAX_ENTRIES) pinCache.delete(pinCache.keys().next().value!)
+        pinCache.set(key, { at: Date.now(), result: found })
+      } catch (error) {
+        logger.error({ err: error }, 'reverse geocoding provider failed')
+      }
+    }
+    if (found === null) {
+      throw DomainError.invalid(
+        `This spot isn't in ${getMarket(market).name}`,
+        'E_UNSUPPORTED_MARKET'
+      )
+    }
+    if (found) return { ...found, latitude: lat, longitude: lng, isPort: !!zone }
+  }
+
+  const nearest = [...known]
+    .map((p) => ({ p, km: distanceKm(p, { latitude: lat, longitude: lng }) }))
+    .sort((a, b) => a.km - b.km)[0]
+  const near = nearest && nearest.km <= NEAR_KNOWN_PLACE_KM ? nearest.p : null
+  return {
+    id: `pin:${lat},${lng}`,
+    name: zone ? zone.name : near ? `Pinned location near ${near.name}` : 'Pinned location',
+    address: near ? near.region : `${lat}, ${lng}`,
+    isPort: !!zone,
+    latitude: lat,
+    longitude: lng,
+    source: 'catalog',
+  }
 }

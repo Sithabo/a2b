@@ -259,6 +259,18 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/places_controller').default['details']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'places.reverse': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/places/reverse'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/places').placeReverseValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/places_controller').default['reverse']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/places_controller').default['reverse']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'fleets.store': {
     methods: ["POST"]
     pattern: '/api/v1/fleet'

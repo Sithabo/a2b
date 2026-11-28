@@ -25,4 +25,13 @@ export interface PlacesDriver {
   autocomplete(query: string, market: MarketCode, sessionToken?: string): Promise<PlaceResult[]>
   /** Full place with coordinates, or null if it isn't in the market. */
   details(placeId: string, market: MarketCode, sessionToken?: string): Promise<PlaceResult | null>
+  /**
+   * The address at a point (a pin the user dropped or dragged on the map), or
+   * null if the point isn't in the market. Keeps the pin's own coordinates.
+   */
+  reverseGeocode(
+    latitude: number,
+    longitude: number,
+    market: MarketCode
+  ): Promise<PlaceResult | null>
 }

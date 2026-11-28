@@ -132,6 +132,12 @@ const routes = {
     tokens: [{"old":"/api/v1/places/details","type":0,"val":"api","end":""},{"old":"/api/v1/places/details","type":0,"val":"v1","end":""},{"old":"/api/v1/places/details","type":0,"val":"places","end":""},{"old":"/api/v1/places/details","type":0,"val":"details","end":""}],
     types: placeholder as Registry['places.details']['types'],
   },
+  'places.reverse': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/places/reverse',
+    tokens: [{"old":"/api/v1/places/reverse","type":0,"val":"api","end":""},{"old":"/api/v1/places/reverse","type":0,"val":"v1","end":""},{"old":"/api/v1/places/reverse","type":0,"val":"places","end":""},{"old":"/api/v1/places/reverse","type":0,"val":"reverse","end":""}],
+    types: placeholder as Registry['places.reverse']['types'],
+  },
   'fleets.store': {
     methods: ["POST"],
     pattern: '/api/v1/fleet',
