@@ -3,6 +3,7 @@ import {
   customsZoneAt,
   distanceKm,
   getMarket,
+  isWithinMarket,
   searchPlaces,
   type MarketCode,
   type MarketPlace,
@@ -57,7 +58,8 @@ export const clearPlacesCache = () => {
 const PIN_PRECISION = 5
 /** Without a provider, a pin is labelled after a known place this close. */
 const NEAR_KNOWN_PLACE_KM = 25
-const pinCache = new Map<string, { at: number; result: PlaceResult | null }>()
+/** `null`: another country; `undefined`: the provider knows no address there. */
+const pinCache = new Map<string, { at: number; result: PlaceResult | null | undefined }>()
 
 /**
  * Places matching what the shipper typed, in their market: our known places
@@ -146,12 +148,16 @@ export async function placeAt(
   const known = getMarket(market).places
   const zone = customsZoneAt(known, { latitude: lat, longitude: lng })
 
+  const outside = () =>
+    DomainError.invalid(`This spot isn't in ${getMarket(market).name}`, 'E_UNSUPPORTED_MARKET')
+
   if (provider) {
     const key = `${market}:${lat},${lng}`
     const hit = pinCache.get(key)
-    let found: PlaceResult | null | undefined =
-      hit && Date.now() - hit.at < CACHE_TTL_MS ? hit.result : undefined
-    if (found === undefined) {
+    let found: PlaceResult | null | undefined
+    if (hit && Date.now() - hit.at < CACHE_TTL_MS) {
+      found = hit.result
+    } else {
       try {
         found = await provider.reverseGeocode(lat, lng, market)
         if (pinCache.size >= CACHE_MAX_ENTRIES) pinCache.delete(pinCache.keys().next().value!)
@@ -160,15 +166,13 @@ export async function placeAt(
         logger.error({ err: error }, 'reverse geocoding provider failed')
       }
     }
-    if (found === null) {
-      throw DomainError.invalid(
-        `This spot isn't in ${getMarket(market).name}`,
-        'E_UNSUPPORTED_MARKET'
-      )
-    }
+    if (found === null) throw outside()
     if (found) return { ...found, latitude: lat, longitude: lng, isPort: !!zone }
   }
 
+  // No address from a provider (remote spot, outage, or catalog-only): accept the
+  // pin if it is inside the country's box and label it after the nearest place
+  if (!isWithinMarket({ latitude: lat, longitude: lng }, getMarket(market))) throw outside()
   const nearest = [...known]
     .map((p) => ({ p, km: distanceKm(p, { latitude: lat, longitude: lng }) }))
     .sort((a, b) => a.km - b.km)[0]

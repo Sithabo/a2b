@@ -42,6 +42,11 @@ export interface Market {
   };
   /** Local time for showing and entering times (fixed offset, no daylight saving). */
   timezone: MarketTimezone;
+  /**
+   * The country's bounding box, for pins the map provider can't place (remote
+   * spots with no address). Rough by design: it includes slivers of neighbours.
+   */
+  bounds: { south: number; west: number; north: number; east: number };
   phone: {
     callingCode: string;
     /** Digits after the calling code. */
@@ -101,6 +106,7 @@ export const markets: Record<MarketCode, Market> = {
     flag: '🇬🇾',
     currency: { code: 'GYD', decimals: 0, locale: 'en-GY' },
     timezone: { name: 'America/Guyana', utcOffsetMinutes: -240, label: 'Guyana time (GYT, UTC−4)' },
+    bounds: { south: 1.17, west: -61.42, north: 8.56, east: -56.47 },
     phone: { callingCode: '+592', nationalLength: 7, example: '600 1234' },
     taxId: { label: 'TIN', issuer: 'GRA', authority: 'Guyana Revenue Authority', pattern: /^\d{9}$/, hint: '9 digits' },
     mobileMoney: [{ id: 'mmg', name: 'MMG' }],
@@ -118,6 +124,7 @@ export const markets: Record<MarketCode, Market> = {
     flag: '🇺🇬',
     currency: { code: 'UGX', decimals: 0, locale: 'en-UG' },
     timezone: { name: 'Africa/Kampala', utcOffsetMinutes: 180, label: 'Uganda time (EAT, UTC+3)' },
+    bounds: { south: -1.49, west: 29.57, north: 4.24, east: 35.04 },
     phone: { callingCode: '+256', nationalLength: 9, example: '772 345 678' },
     taxId: { label: 'TIN', issuer: 'URA', authority: 'Uganda Revenue Authority', pattern: /^\d{10}$/, hint: '10 digits' },
     mobileMoney: [
@@ -147,4 +154,10 @@ export function marketFromCountry(country: string | undefined | null): MarketCod
   const value = country.trim().toUpperCase();
   if (isMarketCode(value)) return value;
   return MARKET_CODES.find((code) => markets[code].name.toUpperCase() === value);
+}
+
+/** Inside the market's bounding box (see `Market.bounds`). */
+export function isWithinMarket(point: { latitude: number; longitude: number }, market: Market): boolean {
+  const { south, west, north, east } = market.bounds;
+  return point.latitude >= south && point.latitude <= north && point.longitude >= west && point.longitude <= east;
 }

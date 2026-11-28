@@ -116,15 +116,18 @@ export default class GooglePlacesDriver implements PlacesDriver {
     const response = await this.fetchImpl(url)
     if (!response.ok) throw new Error(`Google reverse geocoding failed (${response.status})`)
     const body = (await response.json()) as GeocodeResponse
-    if (body.status === 'ZERO_RESULTS') return null
+    // No results, or only a Plus Code (common in rural Guyana): no address known
+    if (body.status === 'ZERO_RESULTS') return undefined
     if (body.status !== 'OK') throw new Error(`Google reverse geocoding failed (${body.status})`)
-    // Where street addressing is sparse, Google's first result is often just a
-    // Plus Code; prefer the most specific result that is a real address
     const results = body.results ?? []
-    const best = results.find((r) => !r.types?.includes('plus_code')) ?? results[0]
-    if (!best) return null
-    const country = best.address_components?.find((c) => c.types?.includes('country'))?.short_name
-    if (!country || country.toUpperCase() !== market) return null
+    const countryOf = (r: (typeof results)[number]) =>
+      r.address_components?.find((c) => c.types?.includes('country'))?.short_name
+    const country = results.map(countryOf).find(Boolean)
+    if (!country) return undefined
+    if (country.toUpperCase() !== market) return null
+    // Prefer the most specific result that is a real address, not a Plus Code
+    const best = results.find((r) => !r.types?.includes('plus_code') && countryOf(r))
+    if (!best) return undefined
     const address = withoutPlusCode(best.formatted_address ?? '')
     return {
       id: `google:${best.place_id}`,
