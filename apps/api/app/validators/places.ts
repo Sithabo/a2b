@@ -10,3 +10,8 @@ export const placeDetailsValidator = vine.create({
   id: vine.string().trim().minLength(3).maxLength(300),
   session: vine.string().trim().maxLength(64).optional(),
 })
+
+export const placeReverseValidator = vine.create({
+  lat: vine.number().min(-90).max(90),
+  lng: vine.number().min(-180).max(180),
+})

@@ -21,6 +21,8 @@ import { useMarket } from "@/store/useMarket";
 interface LocationSearchModalProps {
   isVisible: boolean;
   onClose: () => void;
+  onChooseOnMap?: () => void;
+  onDismiss?: () => void;
   onSelectLocation: (location: LocationData) => void;
   title: string;
   placeholder?: string;
@@ -56,6 +58,8 @@ function useSuggestions(): PlaceResult[] {
 export const LocationSearchModal = ({
   isVisible,
   onClose,
+  onChooseOnMap,
+  onDismiss,
   onSelectLocation,
   title,
   placeholder = "Search a place or address",
@@ -65,6 +69,7 @@ export const LocationSearchModal = ({
   const inputRef = useRef<React.ComponentRef<typeof TextField>>(null);
   const suggestions = useSuggestions();
 
+  const selectionVersion = useRef(0);
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const [resolvingId, setResolvingId] = useState<string | null>(null);
@@ -73,11 +78,16 @@ export const LocationSearchModal = ({
   const search = usePlaceSearch(debounced, session);
 
   useEffect(() => {
+    selectionVersion.current += 1;
+    setResolvingId(null);
     if (!isVisible) return;
     setQuery("");
     setDebounced("");
     const focus = setTimeout(() => inputRef.current?.focus(), 150);
-    return () => clearTimeout(focus);
+    return () => {
+      clearTimeout(focus);
+      selectionVersion.current += 1;
+    };
   }, [isVisible]);
 
   useEffect(() => {
@@ -86,14 +96,21 @@ export const LocationSearchModal = ({
   }, [query]);
 
   const select = async (place: PlaceResult) => {
+    const version = ++selectionVersion.current;
     setResolvingId(place.id);
     try {
-      onSelectLocation(await resolvePlace(place, session));
+      const location = await resolvePlace(place, session);
+      if (selectionVersion.current === version) onSelectLocation(location);
     } catch (err) {
-      notify("Couldn't use this place", apiErrorMessage(err));
+      if (selectionVersion.current === version) notify("Couldn't use this place", apiErrorMessage(err));
     } finally {
-      setResolvingId(null);
+      if (selectionVersion.current === version) setResolvingId(null);
     }
+  };
+
+  const close = () => {
+    selectionVersion.current += 1;
+    onClose();
   };
 
   const typing = query.trim().length >= 2;
@@ -109,11 +126,11 @@ export const LocationSearchModal = ({
   }, [results, typing]);
 
   return (
-    <Modal animationType="slide" transparent visible={isVisible} onRequestClose={onClose}>
+    <Modal animationType="slide" transparent visible={isVisible} onRequestClose={close} onDismiss={onDismiss}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.modalContainer}>
         <View style={[styles.innerContainer, { paddingTop: insets.top || spacing.lg }]}>
           <View style={styles.header}>
-            <IconButton icon={ArrowLeft} onPress={onClose} accessibilityLabel="Go back" />
+            <IconButton icon={ArrowLeft} onPress={close} accessibilityLabel="Go back" />
             <Text variant="h3" tone="primary" align="center" numberOfLines={1} style={styles.headerTitle}>
               {title}
             </Text>
@@ -123,6 +140,7 @@ export const LocationSearchModal = ({
           <View style={styles.searchBar}>
             <TextField
               ref={inputRef}
+              accessibilityLabel={placeholder}
               value={query}
               onChangeText={setQuery}
               placeholder={placeholder}
@@ -138,11 +156,29 @@ export const LocationSearchModal = ({
               }
               trailing={
                 query.length > 0 ? (
-                  <IconButton icon={X} variant="plain" size={32} accessibilityLabel="Clear search" onPress={() => setQuery("")} />
+                  <IconButton icon={X} variant="plain" size={44} accessibilityLabel="Clear search" onPress={() => setQuery("")} />
                 ) : undefined
               }
             />
           </View>
+
+          {onChooseOnMap && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Choose on map"
+              disabled={!!resolvingId}
+              onPress={onChooseOnMap}
+              style={({ pressed }) => [styles.resultItem, styles.mapRow, pressed && { opacity: 0.85 }]}
+            >
+              <View style={styles.resultLeft}>
+                <MapPin size={20} color={colors.primary} style={styles.iconWrapper} />
+                <View style={styles.resultName}>
+                  <Text variant="bodyStrong" tone="primary">Choose on map</Text>
+                  <Text variant="caption" tone="muted">Set the exact gate or loading bay</Text>
+                </View>
+              </View>
+            </Pressable>
+          )}
 
           {typing && !isSearching && search.isError ? (
             <View style={styles.emptyContainer}>
@@ -238,6 +274,9 @@ const styles = StyleSheet.create({
   searchBar: {
     marginHorizontal: spacing.lg,
     marginBottom: spacing.lg,
+  },
+  mapRow: {
+    marginHorizontal: spacing.lg,
   },
   listContent: {
     paddingHorizontal: spacing.lg,

@@ -2,7 +2,13 @@ import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import GooglePlacesDriver from '#services/places/google_places_driver'
 import type { PlaceResult, PlacesDriver } from '#services/places/places_driver'
-import { clearPlacesCache, placeDetailsFor, searchPlacesFor } from '#services/places_service'
+import {
+  clearPlacesCache,
+  placeAt,
+  placeDetailsFor,
+  searchPlacesFor,
+} from '#services/places_service'
+import { getMarket } from '@a2b/core'
 import { makeUser, dataOf } from '#tests/helpers'
 
 /** Records what the driver sends and answers with canned Google responses. */
@@ -21,6 +27,7 @@ function fakeProvider(overrides: Partial<PlacesDriver> = {}): PlacesDriver {
     name: 'google',
     autocomplete: async () => [],
     details: async () => null,
+    reverseGeocode: async () => null,
     ...overrides,
   }
 }
@@ -221,5 +228,127 @@ test.group('Google Places driver', () => {
   test('provider errors surface instead of returning nothing', async ({ assert }) => {
     const { impl } = fakeFetch(() => ({ error: 'denied' }), 403)
     await assert.rejects(() => new GooglePlacesDriver('k', impl).autocomplete('x y', 'UG'), /403/)
+  })
+})
+
+test.group('Pins dropped on the map', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+  group.each.setup(() => clearPlacesCache())
+
+  const port = getMarket('GY').places.find((p) => p.isPort && p.radiusKm)!
+  const town = getMarket('GY').places.find((p) => !p.isPort)!
+
+  const geocoded = (country: string) => ({
+    status: 'OK',
+    results: [
+      {
+        place_id: 'ChIJpin',
+        formatted_address: 'Lot 12 Water Street, Georgetown, Guyana',
+        address_components: [{ short_name: country, types: ['country', 'political'] }],
+      },
+    ],
+  })
+
+  test('the driver asks Google for the address and keeps the pin where it was dropped', async ({
+    assert,
+  }) => {
+    const { impl, calls } = fakeFetch(() => geocoded('GY'))
+    const found = await new GooglePlacesDriver('secret', impl).reverseGeocode(
+      6.80448,
+      -58.15527,
+      'GY'
+    )
+    assert.include(calls[0].url, 'latlng=6.80448%2C-58.15527')
+    assert.include(calls[0].url, 'key=secret')
+    assert.deepInclude(found, {
+      name: 'Lot 12 Water Street',
+      address: 'Lot 12 Water Street, Georgetown, Guyana',
+      latitude: 6.80448,
+      longitude: -58.15527,
+    })
+  })
+
+  test('the driver refuses another country and reports Google errors', async ({ assert }) => {
+    const ve = fakeFetch(() => geocoded('VE'))
+    assert.isNull(await new GooglePlacesDriver('k', ve.impl).reverseGeocode(6.5, -61, 'GY'))
+    const none = fakeFetch(() => ({ status: 'ZERO_RESULTS', results: [] }))
+    assert.isNull(await new GooglePlacesDriver('k', none.impl).reverseGeocode(0, -40, 'GY'))
+    const denied = fakeFetch(() => ({ status: 'REQUEST_DENIED' }))
+    await assert.rejects(
+      () => new GooglePlacesDriver('k', denied.impl).reverseGeocode(6.8, -58.1, 'GY'),
+      /REQUEST_DENIED/
+    )
+  })
+
+  test('a pin inside a customs zone starts the import flow, with the exact pin coordinates', async ({
+    assert,
+  }) => {
+    const lat = port.latitude + 0.0012345678
+    const provider = fakeProvider({
+      reverseGeocode: async (latitude, longitude) => ({
+        id: 'google:ChIJport',
+        name: 'Wharf Road',
+        address: 'Wharf Road, Georgetown, Guyana',
+        isPort: false,
+        latitude,
+        longitude,
+        source: 'google',
+      }),
+    })
+    const found = await placeAt('GY', lat, port.longitude, provider)
+    assert.isTrue(found.isPort)
+    assert.equal(found.name, 'Wharf Road')
+    assert.equal(found.latitude, Number(lat.toFixed(5)))
+  })
+
+  test('a pin outside the market is refused', async ({ assert }) => {
+    await assert.rejects(
+      () => placeAt('GY', 10.5, -66.9, fakeProvider({ reverseGeocode: async () => null })),
+      /isn't in Guyana/
+    )
+  })
+
+  test('if the provider is down, the pin is labelled after the nearest known place', async ({
+    assert,
+  }) => {
+    const provider = fakeProvider({
+      reverseGeocode: async () => {
+        throw new Error('Google is down')
+      },
+    })
+    const found = await placeAt('GY', town.latitude + 0.001, town.longitude, provider)
+    assert.include(found.name, town.name)
+    assert.equal(found.id, `pin:${Number((town.latitude + 0.001).toFixed(5))},${town.longitude}`)
+  })
+
+  test('the same spot is looked up once', async ({ assert }) => {
+    let calls = 0
+    const provider = fakeProvider({
+      reverseGeocode: async (latitude, longitude) => {
+        calls += 1
+        return { ...suggestion('x', 'Spot'), latitude, longitude }
+      },
+    })
+    await placeAt('GY', 6.804481, -58.155271, provider)
+    await placeAt('GY', 6.804483, -58.155269, provider) // same to ~1 m
+    assert.equal(calls, 1)
+  })
+
+  test('GET /places/reverse answers for the user’s market and validates the point', async ({
+    client,
+    assert,
+  }) => {
+    const shipper = await makeUser('shipper', 'GY')
+    const response = await client
+      .get('/api/v1/places/reverse')
+      .qs({ lat: town.latitude, lng: town.longitude })
+      .loginAs(shipper)
+    response.assertStatus(200)
+    assert.include(dataOf(response).name, town.name)
+    assert.equal(dataOf(response).latitude, Number(town.latitude.toFixed(5)))
+
+    const bad = await client.get('/api/v1/places/reverse').qs({ lat: 120, lng: 0 }).loginAs(shipper)
+    bad.assertStatus(422)
+    ;(await client.get('/api/v1/places/reverse').qs({ lat: 6.8, lng: -58.1 })).assertStatus(401)
   })
 })

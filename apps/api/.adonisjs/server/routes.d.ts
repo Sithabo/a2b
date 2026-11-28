@@ -25,6 +25,7 @@ export type ScannedRoutes = {
     'fleet_invites.leave': { paramsTuple?: []; params?: {} }
     'places.search': { paramsTuple?: []; params?: {} }
     'places.details': { paramsTuple?: []; params?: {} }
+    'places.reverse': { paramsTuple?: []; params?: {} }
     'fleets.store': { paramsTuple?: []; params?: {} }
     'fleets.show': { paramsTuple?: []; params?: {} }
     'fleets.update': { paramsTuple?: []; params?: {} }
@@ -69,6 +70,7 @@ export type ScannedRoutes = {
     'fleet_invites.index': { paramsTuple?: []; params?: {} }
     'places.search': { paramsTuple?: []; params?: {} }
     'places.details': { paramsTuple?: []; params?: {} }
+    'places.reverse': { paramsTuple?: []; params?: {} }
     'fleets.show': { paramsTuple?: []; params?: {} }
     'fleets.vehicles': { paramsTuple?: []; params?: {} }
     'fleets.drivers': { paramsTuple?: []; params?: {} }
@@ -92,6 +94,7 @@ export type ScannedRoutes = {
     'fleet_invites.index': { paramsTuple?: []; params?: {} }
     'places.search': { paramsTuple?: []; params?: {} }
     'places.details': { paramsTuple?: []; params?: {} }
+    'places.reverse': { paramsTuple?: []; params?: {} }
     'fleets.show': { paramsTuple?: []; params?: {} }
     'fleets.vehicles': { paramsTuple?: []; params?: {} }
     'fleets.drivers': { paramsTuple?: []; params?: {} }

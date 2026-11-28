@@ -13,16 +13,15 @@ export default function StatusScreen() {
   const { state, trackingId } = useLocalSearchParams<{ state: "confirmed" | "unconfirmed"; trackingId?: string }>();
   const { data: latestShipment } = useShipment(parseLoadId(trackingId));
 
-  // Default to confirmed if not explicitly failed (for safety/demo)
-  const isSuccess = state !== "unconfirmed";
+  const isSuccess = state === "confirmed";
 
   const title = isSuccess ? "Load Posted Successfully!" : "Load Submission Failed";
   const subtitle = isSuccess
     ? "Your offer is now live for drivers"
-    : "We couldn't securely place your funds in escrow.";
+    : "We couldn't post your load. Please try again.";
 
   const market = useMarket();
-  const today = formatMarketTime(latestShipment?.createdAt ?? new Date(), market, "date");
+  const today = formatMarketTime(latestShipment?.createdAt, market, "date");
 
   const loadId = latestShipment ? trackingLabel(latestShipment) : "—";
   const formattedPrice = latestShipment ? formatMoney(latestShipment.offerPrice, market) : "—";

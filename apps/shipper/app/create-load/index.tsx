@@ -1,11 +1,14 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   View,
   StyleSheet,
   Modal,
   Dimensions,
+  ScrollView,
+  Platform,
+  BackHandler,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Anchor,
@@ -15,6 +18,8 @@ import {
 import type { LocationData } from "@a2b/core";
 import { useShipmentStore } from "@/store/useShipmentStore";
 import { LocationSearchModal } from "@/components/LocationSearchModal";
+import { MapPinPicker } from "@/components/MapPinPicker";
+import { RouteMapPreview } from "@/components/RouteMapPreview";
 import { LocationPicker } from "@/components/LocationPicker";
 import {
   Button,
@@ -40,6 +45,10 @@ export default function RouteSelectionScreen() {
   const resetRouteState = useShipmentStore((state) => state.resetRouteState);
 
   const [activeModalType, setActiveModalType] = useState<"pickup" | "dropoff" | null>(null);
+  const [picker, setPicker] = useState<{ type: "pickup" | "dropoff"; location: LocationData | null } | null>(null);
+  const [pickerVisible, setPickerVisible] = useState(false);
+  const afterPickerDismiss = useRef<(() => void) | null>(null);
+  const [searchDismissed, setSearchDismissed] = useState(true);
   const [showPortVerification, setShowPortVerification] = useState(false);
 
   // Sync wizard steps on load
@@ -47,25 +56,55 @@ export default function RouteSelectionScreen() {
     setCurrentStep(1);
   }, [setCurrentStep]);
 
-  const handleSelectLocation = (location: LocationData) => {
-    if (activeModalType === "pickup") {
-      setPickupLocation(location);
-      setActiveModalType(null);
-
-      // Trigger geofence interstitial overlay if it's a port node
-      if (location.isPort) {
-        setShowPortVerification(true);
-      }
-    } else if (activeModalType === "dropoff") {
-      setDropoffLocation(location);
-      setActiveModalType(null);
-    }
+  const openSearch = (type: "pickup" | "dropoff") => {
+    setSearchDismissed(false);
+    setActiveModalType(type);
   };
 
-  const handleCancelAndBack = () => {
+  const openMap = (location?: LocationData) => {
+    if (!activeModalType) return;
+    setPickerVisible(true);
+    setPicker({
+      type: activeModalType,
+      location: location ?? (activeModalType === "pickup" ? pickupLocation : dropoffLocation),
+    });
+    setActiveModalType(null);
+  };
+
+  const finishPickerDismiss = () => {
+    const action = afterPickerDismiss.current;
+    afterPickerDismiss.current = null;
+    action?.();
+  };
+
+  const dismissPicker = (action: () => void) => {
+    afterPickerDismiss.current = action;
+    setPickerVisible(false);
+    if (Platform.OS !== "ios") finishPickerDismiss();
+  };
+
+  const handleConfirmLocation = (location: LocationData) => {
+    if (picker?.type === "pickup") {
+      setPickupLocation(location);
+      if (location.isPort) setShowPortVerification(true);
+    } else if (picker?.type === "dropoff") {
+      setDropoffLocation(location);
+    }
+    setPicker(null);
+  };
+
+  const handleCancelAndBack = useCallback(() => {
     resetRouteState();
     router.back();
-  };
+  }, [resetRouteState, router]);
+
+  useFocusEffect(useCallback(() => {
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      handleCancelAndBack();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [handleCancelAndBack]));
 
   const handleProceedToCargo = () => {
     setCurrentStep(2);
@@ -78,37 +117,42 @@ export default function RouteSelectionScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScreenHeader
         title="Post a Load"
-        subtitle={isImportFlow ? "Step 1 of 3: Route Selection" : "Step 1 of 2: Route Selection"}
+        subtitle={isImportFlow ? "Step 1 of 5: Import route" : "Step 1 of 5: Route"}
         onBackPress={handleCancelAndBack}
         onCancelPress={handleCancelAndBack}
       />
 
       {/* Main Content Area */}
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content}>
         <Text variant="h1" tone="primary">Specify Route Details</Text>
         <Text variant="bodySm" tone="muted">
           Select your cargo source and final delivery point. Importing wharves trigger customs validations automatically.
         </Text>
+
+        {pickupLocation && dropoffLocation && (
+          <RouteMapPreview pickup={pickupLocation} dropoff={dropoffLocation} />
+        )}
 
         {/* Locations Routing Component */}
         <LocationPicker
           style={styles.locationPickerContainer}
           startLocation={pickupLocation?.name || ""}
           endLocation={dropoffLocation?.name || ""}
-          onPressStart={() => setActiveModalType("pickup")}
-          onPressEnd={() => setActiveModalType("dropoff")}
+          onPressStart={() => openSearch("pickup")}
+          onPressEnd={() => openSearch("dropoff")}
           onSwap={() => {
             const temp = pickupLocation;
             setPickupLocation(dropoffLocation);
             setDropoffLocation(temp);
+            if (dropoffLocation?.isPort) setShowPortVerification(true);
           }}
         />
-      </View>
+      </ScrollView>
 
       {/* Sticky Bottom Actions */}
       <View style={[styles.footer, { paddingBottom: insets.bottom > 0 ? insets.bottom : spacing.lg }]}>
         <Button
-          title="NEXT: CARGO DETAILS"
+          title="Next: Cargo details"
           onPress={handleProceedToCargo}
           disabled={!isFormComplete}
           icon={ChevronRight}
@@ -120,7 +164,9 @@ export default function RouteSelectionScreen() {
       <LocationSearchModal
         isVisible={activeModalType !== null}
         onClose={() => setActiveModalType(null)}
-        onSelectLocation={handleSelectLocation}
+        onSelectLocation={openMap}
+        onChooseOnMap={() => openMap()}
+        onDismiss={() => setSearchDismissed(true)}
         title={activeModalType === "pickup" ? "Select Start Location" : "Select Delivery Location"}
         placeholder={
           activeModalType === "pickup"
@@ -128,6 +174,21 @@ export default function RouteSelectionScreen() {
             : "Search delivery addresses..."
         }
       />
+
+      {picker && (Platform.OS !== "ios" || searchDismissed) && (
+        <MapPinPicker
+          isVisible={pickerVisible}
+          onDismiss={finishPickerDismiss}
+          type={picker.type}
+          initialLocation={picker.location}
+          onClose={() => dismissPicker(() => {
+            const type = picker.type;
+            setPicker(null);
+            openSearch(type);
+          })}
+          onConfirm={(location) => dismissPicker(() => handleConfirmLocation(location))}
+        />
+      )}
 
       {/* Focused Interstitial Port Pickup Verification Modal */}
       <Modal
@@ -178,12 +239,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    flex: 1,
+    flexGrow: 1,
     padding: layout.gutter,
     gap: spacing.lg,
   },
   locationPickerContainer: {
-    marginTop: spacing.lg,
+    marginTop: spacing.xs,
   },
   footer: {
     padding: spacing.lg,

@@ -58,6 +58,7 @@ router
         // Place search (pickup / drop-off)
         router.get('places', [controllers.Places, 'search']).use(placesThrottle)
         router.get('places/details', [controllers.Places, 'details']).use(placesThrottle)
+        router.get('places/reverse', [controllers.Places, 'reverse']).use(placesThrottle)
 
         // Fleet (fleet owners)
         router.post('fleet', [controllers.Fleets, 'store'])

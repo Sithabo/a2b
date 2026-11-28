@@ -2,6 +2,7 @@ import type { MarketCode } from '@a2b/core'
 import type { PlaceResult, PlacesDriver } from '#services/places/places_driver'
 
 const API = 'https://places.googleapis.com/v1'
+const GEOCODE_API = 'https://maps.googleapis.com/maps/api/geocode/json'
 
 interface AutocompleteResponse {
   suggestions?: {
@@ -21,7 +22,19 @@ interface PlaceResponse {
   addressComponents?: { shortText?: string; types?: string[] }[]
 }
 
-/** Google Places API (New): Autocomplete + Place Details, limited to the market's country. */
+interface GeocodeResponse {
+  status: string
+  results?: {
+    place_id: string
+    formatted_address?: string
+    address_components?: { short_name?: string; types?: string[] }[]
+  }[]
+}
+
+/**
+ * Google Places API (New): Autocomplete + Place Details, and the Geocoding API
+ * for pins dropped on the map; all limited to the market's country.
+ */
 export default class GooglePlacesDriver implements PlacesDriver {
   readonly name = 'google' as const
 
@@ -81,6 +94,33 @@ export default class GooglePlacesDriver implements PlacesDriver {
       isPort: false,
       latitude: body.location.latitude,
       longitude: body.location.longitude,
+      source: 'google' as const,
+    }
+  }
+
+  async reverseGeocode(latitude: number, longitude: number, market: MarketCode) {
+    const url = new URL(GEOCODE_API)
+    url.searchParams.set('latlng', `${latitude},${longitude}`)
+    url.searchParams.set('language', 'en')
+    url.searchParams.set('key', this.apiKey)
+    const response = await this.fetchImpl(url)
+    if (!response.ok) throw new Error(`Google reverse geocoding failed (${response.status})`)
+    const body = (await response.json()) as GeocodeResponse
+    if (body.status === 'ZERO_RESULTS') return null
+    if (body.status !== 'OK') throw new Error(`Google reverse geocoding failed (${body.status})`)
+    const best = body.results?.[0]
+    if (!best) return null
+    const country = best.address_components?.find((c) => c.types?.includes('country'))?.short_name
+    if (!country || country.toUpperCase() !== market) return null
+    const address = best.formatted_address ?? ''
+    return {
+      id: `google:${best.place_id}`,
+      // "Lot 12 Water Street, Georgetown, Guyana" → "Lot 12 Water Street"
+      name: address.split(',')[0]?.trim() || address,
+      address,
+      isPort: false,
+      latitude,
+      longitude,
       source: 'google' as const,
     }
   }
