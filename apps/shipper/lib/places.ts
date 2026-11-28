@@ -36,4 +36,20 @@ export async function resolvePlace(place: PlaceResult, session: string): Promise
   };
 }
 
+/**
+ * The location at a point on the map (a dropped or dragged pin). The pin keeps
+ * its exact coordinates; the API supplies the address and flags customs zones.
+ */
+export async function placeAtPoint(latitude: number, longitude: number): Promise<LocationData> {
+  const place = (await api.places.reverse({ query: { lat: latitude, lng: longitude } })).data;
+  return {
+    id: place.id,
+    name: place.name,
+    address: place.address && place.address !== place.name ? `${place.name}, ${place.address}` : place.name,
+    latitude: place.latitude!,
+    longitude: place.longitude!,
+    isPort: place.isPort,
+  };
+}
+
 export type { PlaceResult };
