@@ -10,7 +10,10 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.sithabo.a2b.fleet"
+      "bundleIdentifier": "com.sithabo.a2b.fleet",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -37,11 +40,19 @@
           "backgroundColor": "#F5F5E9"
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "cd591cab-5e4e-4a41-ba8c-28c053c02f59"
+      }
+    },
+    "owner": "sithabo"
   }
 }

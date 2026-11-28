@@ -7,6 +7,18 @@ import type { InferInput, SimpleError } from '@vinejs/vine/types'
 export type ParamValue = string | number | bigint | boolean
 
 export interface Registry {
+  'payment_webhooks': {
+    methods: ["POST"]
+    pattern: '/api/v1/webhooks/payments'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/payment_webhooks_controller').default['handle']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/payment_webhooks_controller').default['handle']>>>
+    }
+  }
   'auth.request_otp': {
     methods: ["POST"]
     pattern: '/api/v1/auth/otp'
@@ -67,6 +79,54 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/me_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'me.destroy': {
+    methods: ["DELETE"]
+    pattern: '/api/v1/me'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/me_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/me_controller').default['destroy']>>>
+    }
+  }
+  'avatars.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/me/avatar'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/profile').avatarValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/profile').avatarValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/avatars_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/avatars_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'avatars.destroy': {
+    methods: ["DELETE"]
+    pattern: '/api/v1/me/avatar'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/avatars_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/avatars_controller').default['destroy']>>>
+    }
+  }
+  'avatars.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/users/:id/avatar'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/avatars_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/avatars_controller').default['show']>>>
+    }
+  }
   'me.upsert_shipper_profile': {
     methods: ["PUT"]
     pattern: '/api/v1/me/shipper-profile'
@@ -91,6 +151,114 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/me_controller').default['upsertDriverProfile']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'driver_documents.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/me/driver-documents'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/driver_documents_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/driver_documents_controller').default['index']>>>
+    }
+  }
+  'driver_documents.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/me/driver-documents'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/driver_verification').driverDocumentValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/driver_verification').driverDocumentValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/driver_documents_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/driver_documents_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'driver_documents.download': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/me/driver-documents/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/driver_documents_controller').default['download']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/driver_documents_controller').default['download']>>>
+    }
+  }
+  'fleet_invites.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/me/fleet-invites'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/fleet_invites_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/fleet_invites_controller').default['index']>>>
+    }
+  }
+  'fleet_invites.accept': {
+    methods: ["POST"]
+    pattern: '/api/v1/me/fleet-invites/:id/accept'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/fleet_invites_controller').default['accept']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/fleet_invites_controller').default['accept']>>>
+    }
+  }
+  'fleet_invites.decline': {
+    methods: ["POST"]
+    pattern: '/api/v1/me/fleet-invites/:id/decline'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/fleet_invites_controller').default['decline']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/fleet_invites_controller').default['decline']>>>
+    }
+  }
+  'fleet_invites.leave': {
+    methods: ["POST"]
+    pattern: '/api/v1/me/fleet/leave'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/fleet_invites_controller').default['leave']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/fleet_invites_controller').default['leave']>>>
+    }
+  }
+  'places.search': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/places'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/places').placeSearchValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/places_controller').default['search']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/places_controller').default['search']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'places.details': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/places/details'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/places').placeDetailsValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/places_controller').default['details']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/places_controller').default['details']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'fleets.store': {
     methods: ["POST"]
     pattern: '/api/v1/fleet'
@@ -113,6 +281,18 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/fleets_controller').default['show']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/fleets_controller').default['show']>>>
+    }
+  }
+  'fleets.update': {
+    methods: ["PATCH"]
+    pattern: '/api/v1/fleet'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/fleet').updateFleetValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/fleet').updateFleetValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/fleets_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/fleets_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'fleets.vehicles': {
@@ -151,6 +331,18 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/fleets_controller').default['updateVehicle']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'fleets.delete_vehicle': {
+    methods: ["DELETE"]
+    pattern: '/api/v1/fleet/vehicles/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/fleets_controller').default['deleteVehicle']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/fleets_controller').default['deleteVehicle']>>>
+    }
+  }
   'fleets.drivers': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/fleet/drivers'
@@ -173,6 +365,42 @@ export interface Registry {
       query: ExtractQuery<InferInput<(typeof import('#validators/fleet').addDriverValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/fleets_controller').default['addDriver']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/fleets_controller').default['addDriver']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'fleets.remove_driver': {
+    methods: ["DELETE"]
+    pattern: '/api/v1/fleet/drivers/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/fleets_controller').default['removeDriver']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/fleets_controller').default['removeDriver']>>>
+    }
+  }
+  'fleets.invites': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/fleet/invites'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/fleets_controller').default['invites']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/fleets_controller').default['invites']>>>
+    }
+  }
+  'fleets.cancel_invite': {
+    methods: ["POST"]
+    pattern: '/api/v1/fleet/invites/:id/cancel'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/fleets_controller').default['cancelInvite']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/fleets_controller').default['cancelInvite']>>>
     }
   }
   'loads.index': {
@@ -259,6 +487,18 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/loads_controller').default['accept']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'loads.assign': {
+    methods: ["POST"]
+    pattern: '/api/v1/loads/:id/assign'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/load').assignLoadValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/load').assignLoadValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/loads_controller').default['assign']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/loads_controller').default['assign']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'loads.withdraw': {
     methods: ["POST"]
     pattern: '/api/v1/loads/:id/withdraw'
@@ -293,6 +533,30 @@ export interface Registry {
       query: ExtractQuery<InferInput<(typeof import('#validators/load').progressValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/loads_controller').default['progress']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/loads_controller').default['progress']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'loads.deliver': {
+    methods: ["POST"]
+    pattern: '/api/v1/loads/:id/deliver'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/load').deliverValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/load').deliverValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/loads_controller').default['deliver']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/loads_controller').default['deliver']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'loads.delivery_photo': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/loads/:id/delivery-photo'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/loads_controller').default['deliveryPhoto']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/loads_controller').default['deliveryPhoto']>>>
     }
   }
   'escrow.deposit': {
@@ -365,6 +629,54 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/load_documents_controller').default['download']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/load_documents_controller').default['download']>>>
+    }
+  }
+  'admin_drivers.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/admin/drivers'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/driver_verification').reviewQueueValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_drivers_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_drivers_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin_drivers.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/admin/drivers/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_drivers_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_drivers_controller').default['show']>>>
+    }
+  }
+  'admin_drivers.document': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/admin/drivers/:id/documents/:documentId'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue, ParamValue]
+      params: { id: ParamValue; documentId: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_drivers_controller').default['document']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_drivers_controller').default['document']>>>
+    }
+  }
+  'admin_drivers.review': {
+    methods: ["POST"]
+    pattern: '/api/v1/admin/drivers/:id/review'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/driver_verification').reviewDriverValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/driver_verification').reviewDriverValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_drivers_controller').default['review']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_drivers_controller').default['review']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
 }

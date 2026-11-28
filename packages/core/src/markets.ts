@@ -1,5 +1,13 @@
-import type { LocationData, VehicleClass } from './domain.ts';
+import type { StorageEnvironment, VehicleClass } from './domain.ts';
+import { guyanaPlaces, ugandaPlaces, type MarketPlace } from './places.ts';
+import type { MobileMoneyProvider } from './payments.ts';
+import type { MarketTimezone } from './time.ts';
 import { guyanaDocuments, ugandaDocuments, type DocumentRequirement } from './documents.ts';
+import {
+  guyanaDriverDocuments,
+  ugandaDriverDocuments,
+  type DriverDocumentRequirement,
+} from './driver_documents.ts';
 
 export type MarketCode = 'GY' | 'UG';
 
@@ -18,7 +26,7 @@ export interface RateCard {
     flatbedRouteClearance: number;
     tipperGate: number;
     hazmatClearance: number;
-    coldChain: Record<'AMBIENT' | 'CHILLED' | 'FROZEN', number>;
+    coldChain: Record<StorageEnvironment, number>;
   };
 }
 
@@ -32,6 +40,8 @@ export interface Market {
     decimals: number;
     locale: string;
   };
+  /** Local time for showing and entering times (fixed offset, no daylight saving). */
+  timezone: MarketTimezone;
   phone: {
     callingCode: string;
     /** Digits after the calling code. */
@@ -46,7 +56,7 @@ export interface Market {
     pattern: RegExp;
     hint: string;
   };
-  mobileMoney: { id: string; name: string }[];
+  mobileMoney: { id: MobileMoneyProvider; name: string }[];
   plate: {
     pattern: RegExp;
     example: string;
@@ -55,8 +65,12 @@ export interface Market {
   };
   customsAuthority: string;
   documents: DocumentRequirement[];
-  /** Customs-controlled zones used for geofenced port detection. */
-  customsZones: LocationData[];
+  /** What a driver uploads to get verified. */
+  driverDocuments: DriverDocumentRequirement[];
+  /** Known places: suggestions, offline search results and customs zones. */
+  places: MarketPlace[];
+  /** The customs-controlled places (ports, border posts, airport cargo), for port detection. */
+  customsZones: MarketPlace[];
   /**
    * PLACEHOLDER: both markets currently use the same numbers the shipper prototype had.
    * Calibrate per market (GYD vs UGX) before launch.
@@ -86,16 +100,16 @@ export const markets: Record<MarketCode, Market> = {
     name: 'Guyana',
     flag: '🇬🇾',
     currency: { code: 'GYD', decimals: 0, locale: 'en-GY' },
+    timezone: { name: 'America/Guyana', utcOffsetMinutes: -240, label: 'Guyana time (GYT, UTC−4)' },
     phone: { callingCode: '+592', nationalLength: 7, example: '600 1234' },
     taxId: { label: 'TIN', issuer: 'GRA', authority: 'Guyana Revenue Authority', pattern: /^\d{9}$/, hint: '9 digits' },
     mobileMoney: [{ id: 'mmg', name: 'MMG' }],
     plate: { pattern: /^[A-Z]{3}\s?\d{4}$/, example: 'GAB 1234', verified: false },
     customsAuthority: 'Guyana Revenue Authority (GRA)',
     documents: guyanaDocuments,
-    customsZones: [
-      { id: 'gy_port_georgetown', name: 'Georgetown Wharves (Port Zone)', latitude: 6.8114, longitude: -58.1672, is_port: true },
-      { id: 'gy_port_demerara', name: 'Demerara Terminals (Port Zone)', latitude: 6.7901, longitude: -58.1812, is_port: true },
-    ],
+    driverDocuments: guyanaDriverDocuments,
+    places: guyanaPlaces,
+    customsZones: guyanaPlaces.filter((p) => p.isPort),
     rates: placeholderRates,
   },
   UG: {
@@ -103,6 +117,7 @@ export const markets: Record<MarketCode, Market> = {
     name: 'Uganda',
     flag: '🇺🇬',
     currency: { code: 'UGX', decimals: 0, locale: 'en-UG' },
+    timezone: { name: 'Africa/Kampala', utcOffsetMinutes: 180, label: 'Uganda time (EAT, UTC+3)' },
     phone: { callingCode: '+256', nationalLength: 9, example: '772 345 678' },
     taxId: { label: 'TIN', issuer: 'URA', authority: 'Uganda Revenue Authority', pattern: /^\d{10}$/, hint: '10 digits' },
     mobileMoney: [
@@ -112,11 +127,9 @@ export const markets: Record<MarketCode, Market> = {
     plate: { pattern: /^U[A-Z]{2}\s?\d{3}[A-Z]$/, example: 'UBH 892K', verified: false },
     customsAuthority: 'Uganda Revenue Authority (URA)',
     documents: ugandaDocuments,
-    // Approximate centre points — confirm geofence radii before relying on them.
-    customsZones: [
-      { id: 'ug_border_malaba', name: 'Malaba Border Post', latitude: 0.6366, longitude: 34.2716, is_port: true },
-      { id: 'ug_border_busia', name: 'Busia Border Post', latitude: 0.4633, longitude: 34.092, is_port: true },
-    ],
+    driverDocuments: ugandaDriverDocuments,
+    places: ugandaPlaces,
+    customsZones: ugandaPlaces.filter((p) => p.isPort),
     rates: placeholderRates,
   },
 };

@@ -1,43 +1,61 @@
-import { Tabs, useRouter } from "expo-router";
-import React from "react";
-import {
-  TouchableOpacity,
-  View,
-  Text,
-  Platform,
-  StyleSheet,
-} from "react-native";
-import { Home, Plus, User } from "lucide-react-native";
+import { Redirect, Tabs, useRouter } from "expo-router";
+import { useSessionGate } from "@a2b/features";
+import React, { useEffect } from "react";
+import { Pressable, View, StyleSheet } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
+import { Bell, Home, Plus, User } from "lucide-react-native";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { palette } from "@a2b/ui";
+import { colors, elevation, radius, spacing } from "@a2b/ui";
 
 // ─── Tab Config ───────────────────────────────────────────────────────────────
 
 const TAB_ROUTES = [
   { name: "index", label: "Home", Icon: Home },
-  { name: "post-load-placeholder", label: "Post", Icon: Plus, isAction: true },
+  { name: "post-load-placeholder", label: "Post Load", Icon: Plus, href: "/create-load" as const },
+  { name: "notifications", label: "Notifications", Icon: Bell },
   { name: "account", label: "Account", Icon: User },
 ];
 
 // ─── Custom Floating Tab Bar ───────────────────────────────────────────────────
 
+const PILL_WIDTH = 56;
+const PILL_GAP = spacing.xs;
+/** Snappy but settles without bouncing past the target pill. */
+const SLIDE = { damping: 22, stiffness: 260, mass: 0.8 };
+
 function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const bottomInset = insets.bottom > 0 ? insets.bottom : 16;
+  const bottomInset = insets.bottom > 0 ? insets.bottom : spacing.lg;
+
+  // The highlight slides to whichever bar button matches the focused tab
+  const activeName = state.routes[state.index]?.name;
+  const activeSlot = Math.max(0, TAB_ROUTES.findIndex((tab) => tab.name === activeName));
+  const offset = useSharedValue(activeSlot * (PILL_WIDTH + PILL_GAP));
+  useEffect(() => {
+    offset.value = withSpring(activeSlot * (PILL_WIDTH + PILL_GAP), SLIDE);
+  }, [activeSlot, offset]);
+  const highlightStyle = useAnimatedStyle(() => ({ transform: [{ translateX: offset.value }] }));
 
   return (
     <View style={[styles.floatingBarWrapper, { bottom: bottomInset }]} pointerEvents="box-none">
-      <View style={styles.floatingBar}>
-        {TAB_ROUTES.map((tab, index) => {
+      <View style={styles.floatingBar} accessibilityRole="tablist">
+        {/* Grey wells sit under the sliding highlight, so it stays visible as it moves */}
+        <View pointerEvents="none" style={styles.wells}>
+          {TAB_ROUTES.map((tab) => (
+            <View key={tab.name} style={styles.well} />
+          ))}
+        </View>
+        <Animated.View pointerEvents="none" style={[styles.highlight, highlightStyle]} />
+        {TAB_ROUTES.map((tab) => {
           const routeIndex = state.routes.findIndex((r) => r.name === tab.name);
-          const isActive = state.index === routeIndex;
+          const isActive = routeIndex !== -1 && state.index === routeIndex;
           const { Icon } = tab;
 
           const handlePress = () => {
-            if (tab.isAction) {
-              router.push("/create-load");
+            if ("href" in tab && tab.href) {
+              router.push(tab.href);
               return;
             }
             const event = navigation.emit({
@@ -50,31 +68,25 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
             }
           };
 
-          if (isActive) {
-            // ── Active Tab: White Pill Card ──────────────────────────────────
-            return (
-              <TouchableOpacity
-                key={tab.name}
-                onPress={handlePress}
-                activeOpacity={0.85}
-                style={styles.activePill}
-              >
-                <Icon size={20} color={palette.gray[900]} strokeWidth={2.2} />
-                <Text style={styles.activeLabel}>{tab.label}</Text>
-              </TouchableOpacity>
-            );
-          }
-
-          // ── Inactive Tab: Dark Square Icon ───────────────────────────────
           return (
-            <TouchableOpacity
+            <Pressable
               key={tab.name}
               onPress={handlePress}
-              activeOpacity={0.75}
-              style={styles.inactivePill}
+              accessibilityRole="tab"
+              accessibilityLabel={tab.label}
+              accessibilityState={{ selected: isActive }}
+              hitSlop={spacing.xs}
+              style={({ pressed }) => [
+                styles.tabPill,
+                pressed && styles.pressed,
+              ]}
             >
-              <Icon size={22} color={palette.white} strokeWidth={2} />
-            </TouchableOpacity>
+              <Icon
+                size={22}
+                color={isActive ? colors.onPrimary : colors.text}
+                strokeWidth={isActive ? 2.4 : 2}
+              />
+            </Pressable>
           );
         })}
       </View>
@@ -94,50 +106,60 @@ const styles = StyleSheet.create({
   floatingBar: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: palette.gray[900],
-    borderRadius: 40,
-    paddingHorizontal: 8,
-    paddingVertical: 8,
-    gap: 8,
-    shadowColor: palette.black,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.35,
-    shadowRadius: 20,
-    elevation: 18,
+    backgroundColor: colors.surface,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.xs,
+    gap: PILL_GAP,
+    ...elevation.md,
   },
-  activePill: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: palette.white,
-    borderRadius: 28,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    gap: 8,
+  highlight: {
+    position: "absolute",
+    top: spacing.xs,
+    left: spacing.xs,
+    width: PILL_WIDTH,
+    height: 48,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primary,
   },
-  activeLabel: {
-    color: palette.gray[900],
-    fontSize: 14,
-    fontWeight: "700",
-    letterSpacing: 0.2,
-  },
-  inactivePill: {
-    width: 52,
-    height: 52,
-    borderRadius: 20,
-    backgroundColor: palette.zinc[800],
+  tabPill: {
+    width: PILL_WIDTH,
+    height: 48,
+    borderRadius: radius.pill,
     alignItems: "center",
     justifyContent: "center",
   },
+  wells: {
+    ...StyleSheet.absoluteFillObject,
+    flexDirection: "row",
+    padding: spacing.xs,
+    gap: PILL_GAP,
+  },
+  well: {
+    width: PILL_WIDTH,
+    height: 48,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceMuted,
+  },
+  pressed: { opacity: 0.85 },
 });
 
 // ─── Tab Layout ────────────────────────────────────────────────────────────────
 
 export default function TabLayout() {
+  // Deep links and expired sessions must not show signed-in screens.
+  const gate = useSessionGate();
+  if (gate === "loading") return null;
+  if (gate !== "signed-in") return <Redirect href="/(auth)/login" />;
+
   return (
     <Tabs
       tabBar={(props) => <CustomTabBar {...props} />}
       screenOptions={{
         headerShown: false,
+        // Cross-fade between tabs instead of an instant swap
+        animation: "fade",
       }}
     >
       <Tabs.Screen name="index" options={{ title: "Home" }} />
@@ -145,9 +167,7 @@ export default function TabLayout() {
         name="post-load-placeholder"
         options={{ title: "Post Load" }}
       />
-      {/* Commented out for consolidation */}
-      {/* <Tabs.Screen name="receipts" options={{ title: "Orders" }} /> */}
-      {/* <Tabs.Screen name="inbox" options={{ title: "Inbox" }} /> */}
+      <Tabs.Screen name="notifications" options={{ title: "Notifications" }} />
       <Tabs.Screen name="account" options={{ title: "Account" }} />
     </Tabs>
   );

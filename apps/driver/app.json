@@ -10,7 +10,10 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.sithabo.a2b.driver"
+      "bundleIdentifier": "com.sithabo.a2b.driver",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -37,11 +40,27 @@
           "backgroundColor": "#F5F5E9"
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Allow A2B Driver to use your camera to photograph your licence and ID for verification.",
+          "photosPermission": "Allow A2B Driver to choose photos of your licence and ID for verification.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "5c6a4c3c-f633-4a0d-b4cb-9db6f3bdc822"
+      }
+    },
+    "owner": "sithabo"
   }
 }

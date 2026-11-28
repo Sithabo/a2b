@@ -11,24 +11,29 @@ const t = (tsType: string, ...typeImports: string[]) => ({
   decorators: [{ name: '@column' }],
 })
 
+/** bigint money columns, parsed to JS numbers in config/database.ts */
+const money = t('number')
+
 export default {
   columns: {
     market: t('MarketCode', 'MarketCode'),
   },
   tables: {
     users: { columns: { role: t('UserRole', 'UserRole') } },
-    fleets: { columns: { size_tier: t("Fleet['sizeTier']", 'Fleet') } },
+    fleets: { columns: { size_tier: t('FleetSizeTier', 'FleetSizeTier') } },
+    driver_reviews: { columns: { decision: t('DriverReviewDecision', 'DriverReviewDecision') } },
+    fleet_invites: { columns: { status: t('FleetInviteStatus', 'FleetInviteStatus') } },
     driver_profiles: {
       columns: {
-        verification_status: t("'PENDING' | 'VERIFIED' | 'REJECTED'"),
-        duty_status: t("'AVAILABLE' | 'OFF_DUTY'"),
+        verification_status: t('DriverVerificationStatus', 'DriverVerificationStatus'),
+        duty_status: t('DutyStatus', 'DutyStatus'),
       },
     },
     vehicles: {
       columns: {
         vehicle_class: t('VehicleClass', 'VehicleClass'),
         body_type: t('BodyType', 'BodyType'),
-        status: t("Vehicle['status']", 'Vehicle'),
+        status: t('VehicleStatus', 'VehicleStatus'),
       },
     },
     loads: {
@@ -36,6 +41,7 @@ export default {
         status: t('LoadStatus', 'LoadStatus'),
         cargo_type: t('CargoType', 'CargoType'),
         cargo: t('CargoDetails', 'CargoDetails'),
+        offer_price: money,
       },
     },
     load_events: {
@@ -45,12 +51,21 @@ export default {
         actor_role: t('StatusActor', 'StatusActor'),
       },
     },
-    escrows: { columns: { status: t("'AWAITING_DEPOSIT' | 'HELD' | 'RELEASED' | 'REFUNDED'") } },
+    escrows: {
+      columns: {
+        status: t('EscrowStatus', 'EscrowStatus'),
+        deposit_method: t('PaymentMethod | null', 'PaymentMethod'),
+        amount: money,
+      },
+    },
+    payment_events: { columns: { payload: t('Record<string, unknown>') } },
     payment_transactions: {
       columns: {
-        kind: t("'DEPOSIT' | 'PAYOUT' | 'REFUND'"),
-        status: t("'PENDING' | 'SUCCEEDED' | 'FAILED'"),
+        kind: t('PaymentKind', 'PaymentKind'),
+        method: t('PaymentMethod', 'PaymentMethod'),
+        status: t('PaymentStatus', 'PaymentStatus'),
         raw: t('Record<string, unknown> | null'),
+        amount: money,
       },
     },
   },

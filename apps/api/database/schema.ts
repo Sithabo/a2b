@@ -6,7 +6,7 @@
 
 import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
-import type { MarketCode, Fleet, StatusActor, LoadStatus, CargoDetails, CargoType, UserRole, BodyType, Vehicle, VehicleClass } from '@a2b/core'
+import type { DutyStatus, DriverVerificationStatus, DriverReviewDecision, PaymentMethod, EscrowStatus, FleetInviteStatus, MarketCode, FleetSizeTier, StatusActor, LoadStatus, CargoDetails, CargoType, PaymentKind, PaymentStatus, UserRole, BodyType, VehicleStatus, VehicleClass } from '@a2b/core'
 
 export class AuthAccessTokenSchema extends BaseModel {
   static $columns = ['abilities', 'createdAt', 'expiresAt', 'hash', 'id', 'lastUsedAt', 'name', 'tokenableId', 'type', 'updatedAt'] as const
@@ -33,15 +33,38 @@ export class AuthAccessTokenSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class DriverDocumentSchema extends BaseModel {
+  static $columns = ['createdAt', 'driverId', 'fileKey', 'id', 'mimeType', 'originalName', 'requirementId', 'sizeBytes', 'updatedAt'] as const
+  $columns = DriverDocumentSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare driverId: number
+  @column()
+  declare fileKey: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare mimeType: string
+  @column()
+  declare originalName: string
+  @column()
+  declare requirementId: string
+  @column()
+  declare sizeBytes: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class DriverProfileSchema extends BaseModel {
-  static $columns = ['completedTrips', 'createdAt', 'dutyStatus', 'fleetId', 'id', 'licenseClass', 'licenseNumber', 'ratingAvg', 'updatedAt', 'userId', 'verificationStatus'] as const
+  static $columns = ['completedTrips', 'createdAt', 'dutyStatus', 'fleetId', 'id', 'licenseClass', 'licenseNumber', 'ratingAvg', 'reviewNote', 'reviewedAt', 'reviewedBy', 'submittedAt', 'updatedAt', 'userId', 'verificationStatus'] as const
   $columns = DriverProfileSchema.$columns
   @column()
   declare completedTrips: number
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
   @column()
-  declare dutyStatus: 'AVAILABLE' | 'OFF_DUTY'
+  declare dutyStatus: DutyStatus
   @column()
   declare fleetId: number | null
   @column({ isPrimary: true })
@@ -52,16 +75,41 @@ export class DriverProfileSchema extends BaseModel {
   declare licenseNumber: string | null
   @column()
   declare ratingAvg: number | null
+  @column()
+  declare reviewNote: string | null
+  @column.dateTime()
+  declare reviewedAt: DateTime | null
+  @column()
+  declare reviewedBy: number | null
+  @column.dateTime()
+  declare submittedAt: DateTime | null
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
   @column()
   declare userId: number
   @column()
-  declare verificationStatus: 'PENDING' | 'VERIFIED' | 'REJECTED'
+  declare verificationStatus: DriverVerificationStatus
+}
+
+export class DriverReviewSchema extends BaseModel {
+  static $columns = ['createdAt', 'decision', 'driverId', 'id', 'note', 'reviewerId'] as const
+  $columns = DriverReviewSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare decision: DriverReviewDecision
+  @column()
+  declare driverId: number
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare note: string | null
+  @column()
+  declare reviewerId: number | null
 }
 
 export class EscrowSchema extends BaseModel {
-  static $columns = ['amount', 'createdAt', 'currency', 'depositMethod', 'heldAt', 'id', 'loadId', 'refundedAt', 'releaseAttempts', 'releaseCodeExpiresAt', 'releaseCodeHash', 'releasedAt', 'status', 'updatedAt'] as const
+  static $columns = ['amount', 'createdAt', 'currency', 'depositMethod', 'fundingDueAt', 'heldAt', 'id', 'loadId', 'refundedAt', 'releaseAttempts', 'releaseCodeExpiresAt', 'releaseCodeHash', 'releasedAt', 'status', 'updatedAt'] as const
   $columns = EscrowSchema.$columns
   @column()
   declare amount: number
@@ -70,7 +118,9 @@ export class EscrowSchema extends BaseModel {
   @column()
   declare currency: string
   @column()
-  declare depositMethod: string | null
+  declare depositMethod: PaymentMethod | null | null
+  @column.dateTime()
+  declare fundingDueAt: DateTime | null
   @column.dateTime()
   declare heldAt: DateTime | null
   @column({ isPrimary: true })
@@ -88,7 +138,26 @@ export class EscrowSchema extends BaseModel {
   @column.dateTime()
   declare releasedAt: DateTime | null
   @column()
-  declare status: 'AWAITING_DEPOSIT' | 'HELD' | 'RELEASED' | 'REFUNDED'
+  declare status: EscrowStatus
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class FleetInviteSchema extends BaseModel {
+  static $columns = ['createdAt', 'driverId', 'fleetId', 'id', 'respondedAt', 'status', 'updatedAt'] as const
+  $columns = FleetInviteSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare driverId: number
+  @column()
+  declare fleetId: number
+  @column({ isPrimary: true })
+  declare id: number
+  @column.dateTime()
+  declare respondedAt: DateTime | null
+  @column()
+  declare status: FleetInviteStatus
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 }
@@ -111,9 +180,32 @@ export class FleetSchema extends BaseModel {
   @column()
   declare primaryCorridor: string | null
   @column()
-  declare sizeTier: Fleet['sizeTier']
+  declare sizeTier: FleetSizeTier
   @column()
   declare taxId: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class LoadDeliverySchema extends BaseModel {
+  static $columns = ['createdAt', 'deliveredBy', 'id', 'loadId', 'photoKey', 'photoMimeType', 'photoSizeBytes', 'receiverName', 'updatedAt'] as const
+  $columns = LoadDeliverySchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare deliveredBy: number | null
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare loadId: number
+  @column()
+  declare photoKey: string
+  @column()
+  declare photoMimeType: string
+  @column()
+  declare photoSizeBytes: number
+  @column()
+  declare receiverName: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 }
@@ -256,8 +348,25 @@ export class LoadSchema extends BaseModel {
   declare weightKg: number | null
 }
 
+export class PaymentEventSchema extends BaseModel {
+  static $columns = ['createdAt', 'eventId', 'id', 'payload', 'processedAt', 'provider'] as const
+  $columns = PaymentEventSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare eventId: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare payload: Record<string, unknown>
+  @column.dateTime()
+  declare processedAt: DateTime | null
+  @column()
+  declare provider: string
+}
+
 export class PaymentTransactionSchema extends BaseModel {
-  static $columns = ['amount', 'createdAt', 'currency', 'escrowId', 'id', 'kind', 'method', 'provider', 'providerRef', 'raw', 'status', 'updatedAt'] as const
+  static $columns = ['amount', 'createdAt', 'currency', 'escrowId', 'id', 'kind', 'method', 'provider', 'providerRef', 'raw', 'reference', 'status', 'updatedAt'] as const
   $columns = PaymentTransactionSchema.$columns
   @column()
   declare amount: number
@@ -270,9 +379,9 @@ export class PaymentTransactionSchema extends BaseModel {
   @column({ isPrimary: true })
   declare id: number
   @column()
-  declare kind: 'DEPOSIT' | 'PAYOUT' | 'REFUND'
+  declare kind: PaymentKind
   @column()
-  declare method: string
+  declare method: PaymentMethod
   @column()
   declare provider: string
   @column()
@@ -280,7 +389,9 @@ export class PaymentTransactionSchema extends BaseModel {
   @column()
   declare raw: Record<string, unknown> | null | null
   @column()
-  declare status: 'PENDING' | 'SUCCEEDED' | 'FAILED'
+  declare reference: string | null
+  @column()
+  declare status: PaymentStatus
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 }
@@ -291,7 +402,7 @@ export class PhoneOtpSchema extends BaseModel {
   @column()
   declare attempts: number
   @column()
-  declare codeHash: string
+  declare codeHash: string | null
   @column.dateTime()
   declare consumedAt: DateTime | null
   @column.dateTime({ autoCreate: true })
@@ -302,6 +413,17 @@ export class PhoneOtpSchema extends BaseModel {
   declare id: number
   @column()
   declare phone: string
+}
+
+export class RateLimitSchema extends BaseModel {
+  static $columns = ['expire', 'key', 'points'] as const
+  $columns = RateLimitSchema.$columns
+  @column()
+  declare expire: bigint | number | null
+  @column({ isPrimary: true })
+  declare key: string
+  @column()
+  declare points: number
 }
 
 export class ShipperProfileSchema extends BaseModel {
@@ -326,10 +448,10 @@ export class ShipperProfileSchema extends BaseModel {
 }
 
 export class UserSchema extends BaseModel {
-  static $columns = ['avatarUrl', 'createdAt', 'email', 'fullName', 'id', 'market', 'phone', 'phoneVerifiedAt', 'role', 'updatedAt'] as const
+  static $columns = ['avatarKey', 'createdAt', 'email', 'fullName', 'id', 'market', 'phone', 'phoneVerifiedAt', 'role', 'updatedAt'] as const
   $columns = UserSchema.$columns
   @column()
-  declare avatarUrl: string | null
+  declare avatarKey: string | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
   @column()
@@ -376,7 +498,7 @@ export class VehicleSchema extends BaseModel {
   @column()
   declare plate: string
   @column()
-  declare status: Vehicle['status']
+  declare status: VehicleStatus
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
   @column()

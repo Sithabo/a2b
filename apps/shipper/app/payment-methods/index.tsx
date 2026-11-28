@@ -1,9 +1,8 @@
 import React, { useState } from "react";
 import {
   View,
-  Text,
   ScrollView,
-  TouchableOpacity,
+  Pressable,
   StyleSheet,
   Modal,
   KeyboardAvoidingView,
@@ -12,32 +11,48 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import {
-  ArrowLeft,
   MoreVertical,
   Plus,
   MapPin,
-  ChevronRight,
+  Trash2,
   CheckCircle2,
   Circle,
-  X,
 } from "lucide-react-native";
 import { FontAwesome5 } from "@expo/vector-icons";
-import { useBillingStore, CreditCard } from "@/store/useBillingStore";
-import { CreditCardInput, CreditCardView, LiteCreditCardInput } from "react-native-credit-card-input";
-import { colors, palette, partnerColors, Button } from "@a2b/ui";
+import { useBillingStore, type SavedCard } from "@/store/useBillingStore";
+import { CreditCardInput, CreditCardView, type CreditCardFormData, type CreditCardFormField } from "react-native-credit-card-input";
+import { confirmAction } from "@a2b/features";
+import {
+  BottomSheet,
+  Button,
+  Card,
+  colors,
+  elevation,
+  IconButton,
+  layout,
+  ListItem,
+  ListSection,
+  partnerColors,
+  radius,
+  ScreenHeader,
+  spacing,
+  Text,
+  typography,
+} from "@a2b/ui";
 
 export default function PaymentMethodsScreen() {
   const router = useRouter();
-  const { cards, addresses, addCard, updateCard, setDefaultCard } =
+  const { cards, addresses, addCard, updateCard, removeCard, setDefaultCard } =
     useBillingStore();
+  const [isMenuVisible, setIsMenuVisible] = useState(false);
   const insets = useSafeAreaInsets();
 
   const defaultAddress = addresses.find((a) => a.isDefault) || addresses[0];
 
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [editingCardId, setEditingCardId] = useState<string | null>(null);
-  const [cardFormData, setCardFormData] = useState<any>(null);
-  const [focusedField, setFocusedField] = useState<any>();
+  const [cardFormData, setCardFormData] = useState<CreditCardFormData | null>(null);
+  const [focusedField, setFocusedField] = useState<CreditCardFormField>();
 
   const openAddModal = () => {
     setEditingCardId(null);
@@ -46,30 +61,22 @@ export default function PaymentMethodsScreen() {
     setIsModalVisible(true);
   };
 
-  const openEditModal = (card: CreditCard) => {
+  // Card details aren't kept on the phone, so "editing" means entering the card again.
+  const openEditModal = (card: SavedCard) => {
     setEditingCardId(card.id);
-    setCardFormData({
-      valid: true,
-      values: {
-        number: card.number,
-        expiry: card.expiry,
-        cvc: card.cvc,
-        name: card.name,
-        type: card.type,
-      },
-    });
+    setCardFormData(null);
+    setFocusedField(undefined);
     setIsModalVisible(true);
   };
 
   const handleSaveCard = () => {
     if (!cardFormData || !cardFormData.valid) return;
 
+    // Only what the list displays. Never persist the full number or the CVC.
     const newCardData = {
-      name: cardFormData.values.name || "Cardholder",
-      number: cardFormData.values.number,
+      brand: cardFormData.values.type,
+      last4: cardFormData.values.number.replace(/\D/g, "").slice(-4),
       expiry: cardFormData.values.expiry,
-      cvc: cardFormData.values.cvc,
-      type: cardFormData.values.type,
       isDefault: cards.length === 0,
     };
 
@@ -90,6 +97,21 @@ export default function PaymentMethodsScreen() {
     }
   };
 
+  const cardLabel = (card: SavedCard) =>
+    card.brand ? card.brand.charAt(0).toUpperCase() + card.brand.slice(1).replace("-", " ") : "Credit Card";
+
+  const removeCardWithConfirm = async (card: SavedCard) => {
+    const confirmed = await confirmAction({
+      title: `Remove ${cardLabel(card)} ending in ${card.last4}?`,
+      message: card.isDefault && cards.length > 1 ? "Your next card becomes the default." : undefined,
+      confirmLabel: "Remove",
+      destructive: true,
+    });
+    if (!confirmed) return;
+    removeCard(card.id);
+    if (cards.length === 1) setIsMenuVisible(false);
+  };
+
   const getCardIcon = (type: string) => {
     switch (type) {
       case "master-card":
@@ -103,107 +125,120 @@ export default function PaymentMethodsScreen() {
       case "discover":
         return <FontAwesome5 name="cc-discover" size={24} color={partnerColors.discover} />;
       default:
-        return <FontAwesome5 name="credit-card" size={24} color={palette.gray[900]} />;
+        return <FontAwesome5 name="credit-card" size={24} color={colors.text} />;
     }
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.headerButton}
-          onPress={() => router.back()}
-          activeOpacity={0.7}
-        >
-          <ArrowLeft color={palette.gray[900]} size={20} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Payment Method</Text>
-        <TouchableOpacity style={styles.headerButton} activeOpacity={0.7}>
-          <MoreVertical color={palette.gray[900]} size={20} />
-        </TouchableOpacity>
-      </View>
+    <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
+      <ScreenHeader
+        title="Payment Method"
+        onBackPress={() => router.back()}
+        rightElement={
+          <IconButton icon={MoreVertical} accessibilityLabel="More options" onPress={() => setIsMenuVisible(true)} />
+        }
+      />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
         {/* Cards List */}
-        <View style={styles.sectionCard}>
-          {cards.map((card) => (
-            <TouchableOpacity
-              key={card.id}
-              style={styles.cardRow}
-              activeOpacity={0.7}
-              onPress={() => openEditModal(card)}
-            >
-              <View style={styles.cardRowLeft}>
-                <View style={styles.cardIconBox}>{getCardIcon(card.type)}</View>
-                <View>
-                  <Text style={styles.cardName}>
-                    {card.type
-                      ? card.type.charAt(0).toUpperCase() +
-                        card.type.slice(1).replace("-", " ")
-                      : "Credit Card"}
-                  </Text>
-                  <Text style={styles.cardNumber}>
-                    ******** {card.number.slice(-4)}
-                  </Text>
-                </View>
-              </View>
-              <TouchableOpacity onPress={() => setDefaultCard(card.id)}>
-                {card.isDefault ? (
-                  <CheckCircle2 color={palette.gray[900]} size={24} fill={palette.gray[900]} />
-                ) : (
-                  <Circle color={palette.gray[300]} size={24} />
-                )}
-              </TouchableOpacity>
-            </TouchableOpacity>
-          ))}
-
-          {/* Add Payment Button */}
-          <TouchableOpacity
-            style={styles.addPaymentButton}
-            activeOpacity={0.7}
-            onPress={openAddModal}
-          >
-            <Plus color={palette.gray[900]} size={20} />
-            <Text style={styles.addPaymentText}>Add Payment Method</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Business Address */}
-        <View style={styles.addressSection}>
-          <Text style={styles.sectionTitle}>Business Address</Text>
-          <TouchableOpacity
-            style={styles.addressCard}
-            activeOpacity={0.7}
-            onPress={() => router.push("/payment-methods/addresses")}
-          >
-            <View style={styles.cardRowLeft}>
-              <View style={styles.addressIconBox}>
-                <MapPin color={palette.gray[900]} size={20} />
-              </View>
-              <View>
-                {defaultAddress ? (
-                  <>
-                    <Text style={styles.cardName}>{defaultAddress.title}</Text>
-                    <Text style={styles.cardNumber}>
-                      {defaultAddress.address}
+        <Card padding="lg" style={styles.sectionCard}>
+          {cards.map((card) => {
+            const cardName = cardLabel(card);
+            return (
+              <Pressable
+                key={card.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${cardName} ending in ${card.last4}`}
+                accessibilityHint="Replace this card"
+                style={({ pressed }) => [styles.cardRow, pressed && styles.pressed]}
+                onPress={() => openEditModal(card)}
+              >
+                <View style={styles.cardRowLeft}>
+                  <View style={styles.cardIconBox}>{getCardIcon(card.brand ?? "")}</View>
+                  <View style={styles.cardText}>
+                    <Text variant="bodyStrong">{cardName}</Text>
+                    <Text variant="bodySm" tone="muted">
+                      ******** {card.last4}
                     </Text>
-                  </>
-                ) : (
-                  <>
-                    <Text style={styles.cardName}>No Address Set</Text>
-                    <Text style={styles.cardNumber}>Tap to add</Text>
-                  </>
-                )}
-              </View>
-            </View>
-            <ChevronRight color={palette.gray[400]} size={20} />
-          </TouchableOpacity>
-        </View>
+                  </View>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Set as default card"
+                  accessibilityState={{ selected: card.isDefault }}
+                  hitSlop={spacing.md}
+                  style={({ pressed }) => pressed && styles.pressed}
+                  onPress={() => setDefaultCard(card.id)}
+                >
+                  {card.isDefault ? (
+                    <CheckCircle2 color={colors.onPrimary} size={24} fill={colors.primary} />
+                  ) : (
+                    <Circle color={colors.borderStrong} size={24} />
+                  )}
+                </Pressable>
+              </Pressable>
+            );
+          })}
+
+          <Button
+            title="Add Payment Method"
+            icon={Plus}
+            variant="secondary"
+            onPress={openAddModal}
+            style={styles.addPaymentButton}
+          />
+        </Card>
+
+        <ListSection title="Business Address">
+          <ListItem
+            icon={MapPin}
+            title={defaultAddress ? defaultAddress.title : "No Address Set"}
+            subtitle={defaultAddress ? defaultAddress.address : "Tap to add"}
+            onPress={() => router.push("/payment-methods/addresses")}
+          />
+        </ListSection>
       </ScrollView>
+
+      {/* More options */}
+      <BottomSheet isVisible={isMenuVisible} onClose={() => setIsMenuVisible(false)} title="Payment options">
+        <View style={styles.menu}>
+          <ListSection>
+            <ListItem
+              icon={Plus}
+              title="Add payment method"
+              onPress={() => {
+                setIsMenuVisible(false);
+                openAddModal();
+              }}
+            />
+            <ListItem
+              icon={MapPin}
+              title="Business addresses"
+              onPress={() => {
+                setIsMenuVisible(false);
+                router.push("/payment-methods/addresses");
+              }}
+            />
+          </ListSection>
+          {cards.length > 0 && (
+            <ListSection title="Remove a card">
+              {cards.map((card) => (
+                <ListItem
+                  key={card.id}
+                  icon={Trash2}
+                  tone="danger"
+                  title={`Remove ${cardLabel(card)}`}
+                  subtitle={`Ending in ${card.last4}${card.isDefault ? " · default" : ""}`}
+                  onPress={() => removeCardWithConfirm(card)}
+                />
+              ))}
+            </ListSection>
+          )}
+        </View>
+      </BottomSheet>
 
       {/* Add/Edit Card Bottom Sheet */}
       <Modal
@@ -216,21 +251,22 @@ export default function PaymentMethodsScreen() {
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={styles.modalOverlay}
         >
-          <TouchableOpacity
+          <Pressable
             style={styles.modalBackdrop}
-            activeOpacity={1}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
             onPress={() => setIsModalVisible(false)}
           />
-          <View style={[styles.bottomSheet, { paddingBottom: insets.bottom > 0 ? insets.bottom + 12 : 24 }]}>
+          <View style={[styles.bottomSheet, { paddingBottom: insets.bottom > 0 ? insets.bottom + spacing.md : spacing['2xl'] }]}>
             <View style={styles.dragIndicator} />
             <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>
-                {editingCardId ? "Edit Card" : "Add Card"}
+              <Text variant="h2" align="center">
+                {editingCardId ? "Replace Card" : "Add Card"}
               </Text>
             </View>
 
             <ScrollView
-              contentContainerStyle={{ paddingBottom: 20 }}
+              contentContainerStyle={styles.sheetScrollContent}
               showsVerticalScrollIndicator={false}
             >
               <CreditCardView
@@ -239,28 +275,22 @@ export default function PaymentMethodsScreen() {
                 number={cardFormData?.values?.number}
                 expiry={cardFormData?.values?.expiry}
                 cvc={cardFormData?.values?.cvc}
-                style={{ alignSelf: 'center', marginBottom: 24 }}
+                style={styles.cardPreview}
               />
 
               <CreditCardInput
                 autoFocus
-                requiresName
-                requiresCVC
-                allowScroll
                 onChange={setCardFormData}
                 onFocusField={setFocusedField}
-                inputContainerStyle={styles.ccInputContainer}
                 inputStyle={styles.ccInput}
                 labelStyle={styles.ccLabel}
-                validColor={colors.primary}
-                invalidColor={palette.red[500]}
-                placeholderColor={palette.gray[400]}
+                placeholderColor={colors.textPlaceholder}
               />
 
               <Button
                 title={editingCardId ? "Save Changes" : "Save Card"}
                 onPress={handleSaveCard}
-                style={{ marginTop: 24 }}
+                style={styles.saveButton}
                 disabled={!cardFormData?.valid}
               />
             </ScrollView>
@@ -274,112 +304,48 @@ export default function PaymentMethodsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: palette.gray[50],
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-  },
-  headerButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: palette.white,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: palette.gray[100],
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: palette.gray[900],
+    backgroundColor: colors.background,
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 40,
-    gap: 24,
+    paddingHorizontal: layout.gutter,
+    paddingTop: spacing.md,
+    paddingBottom: spacing['4xl'],
+    gap: spacing['2xl'],
+  },
+  pressed: {
+    opacity: 0.85,
   },
   sectionCard: {
-    backgroundColor: palette.white,
-    borderRadius: 24,
-    padding: 16,
-    gap: 8,
+    gap: spacing.sm,
   },
   cardRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: 12,
+    paddingVertical: spacing.md,
   },
   cardRowLeft: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 16,
+    gap: spacing.lg,
+  },
+  cardText: {
+    gap: spacing.xs,
   },
   cardIconBox: {
     width: 48,
     height: 48,
-    borderRadius: 12,
-    backgroundColor: palette.gray[50],
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
     alignItems: "center",
     justifyContent: "center",
   },
-  cardName: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: palette.gray[900],
-    marginBottom: 4,
-  },
-  cardNumber: {
-    fontSize: 14,
-    color: palette.gray[500],
+  menu: {
+    gap: spacing.lg,
   },
   addPaymentButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: palette.gray[50],
-    borderRadius: 16,
-    paddingVertical: 16,
-    marginTop: 8,
-    gap: 8,
-  },
-  addPaymentText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: palette.gray[900],
-  },
-  addressSection: {
-    gap: 16,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: palette.gray[900],
-    marginLeft: 8,
-  },
-  addressCard: {
-    backgroundColor: palette.white,
-    borderRadius: 24,
-    padding: 20,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  addressIconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: palette.gray[50],
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: palette.gray[100],
+    marginTop: spacing.sm,
   },
   modalOverlay: {
     flex: 1,
@@ -387,53 +353,48 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.4)",
+    backgroundColor: colors.overlay,
   },
   bottomSheet: {
-    backgroundColor: palette.white,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 24,
-    paddingBottom: Platform.OS === "ios" ? 40 : 24,
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.md,
+    borderTopRightRadius: radius.md,
+    padding: spacing['2xl'],
     maxHeight: "90%",
+    ...elevation.md,
   },
   dragIndicator: {
     width: 40,
     height: 4,
-    backgroundColor: palette.gray[200],
-    borderRadius: 2,
+    backgroundColor: colors.border,
+    borderRadius: radius.pill,
     alignSelf: "center",
-    marginBottom: 16,
+    marginBottom: spacing.lg,
   },
   sheetHeader: {
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 24,
-    position: "relative",
+    marginBottom: spacing['2xl'],
   },
-  sheetTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: palette.gray[900],
+  sheetScrollContent: {
+    paddingBottom: spacing.xl,
   },
-  ccInputContainer: {
-    backgroundColor: palette.gray[50],
-    borderRadius: 12,
-    marginTop: 8,
-    borderWidth: 1,
-    borderColor: palette.gray[100],
-    paddingHorizontal: 8,
+  cardPreview: {
+    alignSelf: "center",
+    marginBottom: spacing['2xl'],
   },
   ccInput: {
     height: 48,
-    fontSize: 16,
-    color: palette.gray[900],
+    ...typography.body,
+    color: colors.text,
   },
   ccLabel: {
-    fontSize: 12,
-    fontWeight: "bold",
-    color: palette.gray[700],
-    marginBottom: 4,
+    ...typography.label,
+    color: colors.textSecondary,
+    marginBottom: spacing.xs,
+  },
+  saveButton: {
+    marginTop: spacing['2xl'],
   },
 });

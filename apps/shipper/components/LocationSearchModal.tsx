@@ -1,20 +1,22 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Modal,
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  FlatList,
   ActivityIndicator,
+  FlatList,
   KeyboardAvoidingView,
+  Modal,
   Platform,
+  Pressable,
+  StyleSheet,
+  View,
 } from "react-native";
+import { notify } from "@a2b/features";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Anchor, MapPin, Search, X, ArrowLeft } from "lucide-react-native";
-import { LocationData } from "@/store/useShipmentStore";
-import { colors, palette } from "@a2b/ui";
+import { Anchor, ArrowLeft, MapPin, Search, X } from "lucide-react-native";
+import { apiErrorMessage } from "@a2b/api-client";
+import type { LocationData } from "@a2b/core";
+import { Badge, IconButton, Text, TextField, colors, layout, radius, spacing } from "@a2b/ui";
+import { newSearchSession, resolvePlace, usePlaceSearch, type PlaceResult } from "@/lib/places";
+import { useMarket } from "@/store/useMarket";
 
 interface LocationSearchModalProps {
   isVisible: boolean;
@@ -24,229 +26,182 @@ interface LocationSearchModalProps {
   placeholder?: string;
 }
 
-const MOCK_PORTS: LocationData[] = [
-  { id: "p_01", name: "Georgetown Wharves (Port Zone)", latitude: 6.8114, longitude: -58.1672, is_port: true },
-  { id: "p_02", name: "Demerara Terminals (Port Zone)", latitude: 6.7901, longitude: -58.1812, is_port: true },
-];
+const NO_RESULTS: PlaceResult[] = [];
 
-const MOCK_ADDRESSES: LocationData[] = [
-  { id: "g_01", name: "Linden Highway, Guyana", latitude: 6.4021, longitude: -58.2190, is_port: false },
-  { id: "g_02", name: "Demerara Harbour Bridge, Peters Hall", latitude: 6.7802, longitude: -58.1895, is_port: false },
-  { id: "g_03", name: "Demerara Street, Georgetown", latitude: 6.8011, longitude: -58.1590, is_port: false },
-  { id: "g_04", name: "Main Street, Georgetown, Guyana", latitude: 6.8082, longitude: -58.1654, is_port: false },
-  { id: "g_05", name: "Sheriff Street, Campbellville, GT", latitude: 6.8021, longitude: -58.1402, is_port: false },
-];
+/** Ports, border posts and towns from the market's catalog, shown before the shipper types. */
+function useSuggestions(): PlaceResult[] {
+  const market = useMarket();
+  return useMemo(
+    () =>
+      [...market.places]
+        .sort((a, b) => Number(b.isPort) - Number(a.isPort))
+        .slice(0, 8)
+        .map((p) => ({
+          id: `catalog:${p.id}`,
+          name: p.name,
+          address: p.region,
+          isPort: p.isPort,
+          latitude: p.latitude,
+          longitude: p.longitude,
+          source: "catalog" as const,
+        })),
+    [market]
+  );
+}
 
+/**
+ * Pickup / drop-off search in the shipper's market: A2B's known places (customs
+ * zones first) plus addresses from the search provider, through the API.
+ */
 export const LocationSearchModal = ({
   isVisible,
   onClose,
   onSelectLocation,
   title,
-  placeholder = "Search locations...",
+  placeholder = "Search a place or address",
 }: LocationSearchModalProps) => {
-  const [query, setQuery] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
-  const [filteredPorts, setFilteredPorts] = useState<LocationData[]>([]);
-  const [filteredAddresses, setFilteredAddresses] = useState<LocationData[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const inputRef = useRef<TextInput>(null);
+  const market = useMarket();
   const insets = useSafeAreaInsets();
+  const inputRef = useRef<React.ComponentRef<typeof TextField>>(null);
+  const suggestions = useSuggestions();
 
-  // Focus input on mount
+  const [query, setQuery] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [resolvingId, setResolvingId] = useState<string | null>(null);
+  // One provider billing session per opened search
+  const session = useMemo(() => (isVisible ? newSearchSession() : ""), [isVisible]);
+  const search = usePlaceSearch(debounced, session);
+
   useEffect(() => {
-    if (isVisible) {
-      setQuery("");
-      setDebouncedQuery("");
-      setFilteredPorts([]);
-      setFilteredAddresses([]);
-      setTimeout(() => {
-        inputRef.current?.focus();
-      }, 150);
-    }
+    if (!isVisible) return;
+    setQuery("");
+    setDebounced("");
+    const focus = setTimeout(() => inputRef.current?.focus(), 150);
+    return () => clearTimeout(focus);
   }, [isVisible]);
 
-  // Debounce logic (300ms)
   useEffect(() => {
-    if (!query) {
-      setDebouncedQuery("");
-      return;
-    }
-
-    setIsLoading(true);
-    const handler = setTimeout(() => {
-      setDebouncedQuery(query);
-      setIsLoading(false);
-    }, 300);
-
-    return () => {
-      clearTimeout(handler);
-    };
+    const handler = setTimeout(() => setDebounced(query), 250);
+    return () => clearTimeout(handler);
   }, [query]);
 
-  // Search filtering
-  useEffect(() => {
-    if (!debouncedQuery) {
-      setFilteredPorts([]);
-      setFilteredAddresses([]);
-      return;
+  const select = async (place: PlaceResult) => {
+    setResolvingId(place.id);
+    try {
+      onSelectLocation(await resolvePlace(place, session));
+    } catch (err) {
+      notify("Couldn't use this place", apiErrorMessage(err));
+    } finally {
+      setResolvingId(null);
     }
+  };
 
-    const lowerQuery = debouncedQuery.toLowerCase();
-    
-    // Filter ports
-    const ports = MOCK_PORTS.filter(p => p.name.toLowerCase().includes(lowerQuery));
-    setFilteredPorts(ports);
-
-    // Filter addresses
-    const addresses = MOCK_ADDRESSES.filter(a => a.name.toLowerCase().includes(lowerQuery));
-    setFilteredAddresses(addresses);
-  }, [debouncedQuery]);
-
-  // Render search results grouped cleanly (SectionList styling using custom FlatList rendering)
-  const renderData = React.useMemo(() => {
-    const listData: ({ type: "header"; title: string } | { type: "item"; item: LocationData })[] = [];
-
-    if (filteredPorts.length > 0) {
-      listData.push({ type: "header", title: "PORTS & CUSTOMS ZONES" });
-      filteredPorts.forEach(port => {
-        listData.push({ type: "item", item: port });
-      });
-    }
-
-    if (filteredAddresses.length > 0) {
-      listData.push({ type: "header", title: "ADDRESSES & TOWNS" });
-      filteredAddresses.forEach(addr => {
-        listData.push({ type: "item", item: addr });
-      });
-    }
-
-    return listData;
-  }, [filteredPorts, filteredAddresses]);
+  const typing = query.trim().length >= 2;
+  const results = typing ? (search.data ?? NO_RESULTS) : suggestions;
+  const isSearching = typing && (query !== debounced || search.isFetching);
+  const rows = useMemo(() => {
+    const ports = results.filter((r) => r.isPort);
+    const others = results.filter((r) => !r.isPort);
+    const list: ({ type: "header"; title: string } | { type: "item"; item: PlaceResult })[] = [];
+    if (ports.length) list.push({ type: "header", title: "Ports & customs zones" }, ...ports.map((item) => ({ type: "item" as const, item })));
+    if (others.length) list.push({ type: "header", title: typing ? "Places & addresses" : "Towns & industrial areas" }, ...others.map((item) => ({ type: "item" as const, item })));
+    return list;
+  }, [results, typing]);
 
   return (
-    <Modal
-      animationType="slide"
-      transparent={true}
-      visible={isVisible}
-      onRequestClose={onClose}
-    >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={styles.modalContainer}
-      >
-        <View style={[styles.innerContainer, { paddingTop: insets.top || 16 }]}>
-          {/* Header */}
+    <Modal animationType="slide" transparent visible={isVisible} onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.modalContainer}>
+        <View style={[styles.innerContainer, { paddingTop: insets.top || spacing.lg }]}>
           <View style={styles.header}>
-            <TouchableOpacity onPress={onClose} style={styles.backBtn} activeOpacity={0.7}>
-              <ArrowLeft size={22} color={colors.primary} />
-            </TouchableOpacity>
-            <Text style={styles.headerTitle}>{title}</Text>
-            <View style={{ width: 24 }} />
+            <IconButton icon={ArrowLeft} onPress={onClose} accessibilityLabel="Go back" />
+            <Text variant="h3" tone="primary" align="center" numberOfLines={1} style={styles.headerTitle}>
+              {title}
+            </Text>
+            <View style={styles.headerSpacer} />
           </View>
 
-          {/* Search Input Box */}
           <View style={styles.searchBar}>
-            {isLoading ? (
-              <ActivityIndicator size="small" color={colors.primary} style={styles.searchIcon} />
-            ) : (
-              <Search size={18} color={palette.gray[400]} style={styles.searchIcon} />
-            )}
-            <TextInput
+            <TextField
               ref={inputRef}
-              style={styles.input}
               value={query}
               onChangeText={setQuery}
               placeholder={placeholder}
-              placeholderTextColor={palette.gray[400]}
               autoCorrect={false}
               autoCapitalize="none"
               clearButtonMode="while-editing"
+              leading={
+                isSearching ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <Search size={18} color={colors.textPlaceholder} />
+                )
+              }
+              trailing={
+                query.length > 0 ? (
+                  <IconButton icon={X} variant="plain" size={32} accessibilityLabel="Clear search" onPress={() => setQuery("")} />
+                ) : undefined
+              }
             />
-            {query.length > 0 && (
-              <TouchableOpacity onPress={() => setQuery("")} style={styles.clearBtn}>
-                <X size={16} color={palette.gray[400]} />
-              </TouchableOpacity>
-            )}
           </View>
 
-          {/* Results List */}
-          {query && filteredPorts.length === 0 && filteredAddresses.length === 0 && !isLoading ? (
+          {typing && !isSearching && search.isError ? (
             <View style={styles.emptyContainer}>
-              <Text style={styles.emptyText}>{"No results found for \"" + query + "\""}</Text>
-              <Text style={styles.emptySubText}>{'Try typing "Demerara" or "Georgetown" to test port detection.'}</Text>
+              <Text variant="bodyStrong" tone="secondary" align="center">
+                {apiErrorMessage(search.error, "Search isn't available right now.")}
+              </Text>
             </View>
-          ) : !query ? (
-            <View style={styles.introContainer}>
-              <Text style={styles.introHeader}>Quick Suggestions</Text>
-              <View style={styles.suggestionsList}>
-                {MOCK_PORTS.map(port => (
-                  <TouchableOpacity
-                    key={port.id}
-                    style={styles.suggestionItem}
-                    onPress={() => onSelectLocation(port)}
-                    activeOpacity={0.7}
-                  >
-                    <Anchor size={16} color={colors.primary} style={{ marginRight: 10 }} />
-                    <Text style={styles.suggestionText}>{port.name}</Text>
-                    <View style={styles.portBadge}>
-                      <Text style={styles.portBadgeText}>PORT NODE</Text>
-                    </View>
-                  </TouchableOpacity>
-                ))}
-                {MOCK_ADDRESSES.slice(0, 3).map(addr => (
-                  <TouchableOpacity
-                    key={addr.id}
-                    style={styles.suggestionItem}
-                    onPress={() => onSelectLocation(addr)}
-                    activeOpacity={0.7}
-                  >
-                    <MapPin size={16} color={palette.gray[500]} style={{ marginRight: 10 }} />
-                    <Text style={styles.suggestionText}>{addr.name}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+          ) : typing && !isSearching && results.length === 0 ? (
+            <View style={styles.emptyContainer}>
+              <Text variant="bodyStrong" tone="secondary" align="center">{`No places in ${market.name} match "${query.trim()}"`}</Text>
+              <Text variant="caption" tone="muted" align="center" style={styles.emptySubText}>
+                Try a street, market, warehouse or town name.
+              </Text>
             </View>
           ) : (
             <FlatList
-              data={renderData}
-              keyExtractor={(item, index) => index.toString()}
+              data={rows}
+              keyExtractor={(row) => (row.type === "header" ? `h:${row.title}` : row.item.id)}
               contentContainerStyle={styles.listContent}
               keyboardShouldPersistTaps="handled"
-              renderItem={({ item }) => {
-                if (item.type === "header") {
+              renderItem={({ item: row }) => {
+                if (row.type === "header") {
                   return (
-                    <Text style={styles.sectionHeader}>{item.title}</Text>
+                    <Text variant="label" tone="muted" style={styles.sectionHeader}>
+                      {row.title}
+                    </Text>
                   );
                 }
-
-                const location = item.item;
+                const place = row.item;
+                const isResolving = resolvingId === place.id;
                 return (
-                  <TouchableOpacity
-                    style={styles.resultItem}
-                    onPress={() => onSelectLocation(location)}
-                    activeOpacity={0.75}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={[place.name, place.address, place.isPort ? "customs zone" : null].filter(Boolean).join(", ")}
+                    disabled={!!resolvingId}
+                    style={({ pressed }) => [styles.resultItem, pressed && { opacity: 0.85 }]}
+                    onPress={() => select(place)}
                   >
                     <View style={styles.resultLeft}>
-                      {location.is_port ? (
-                        <View style={styles.anchorWrapper}>
-                          <Anchor size={18} color={colors.primary} />
-                        </View>
-                      ) : (
-                        <View style={styles.pinWrapper}>
-                          <MapPin size={18} color={palette.gray[500]} />
-                        </View>
-                      )}
-                      <Text style={[styles.resultName, location.is_port && styles.resultNamePort]}>
-                        {location.name}
-                      </Text>
-                    </View>
-                    
-                    {location.is_port && (
-                      <View style={styles.portBadge}>
-                        <Text style={styles.portBadgeText}>PORT NODE</Text>
+                      <View style={styles.iconWrapper}>
+                        {place.isPort ? <Anchor size={18} color={colors.primary} /> : <MapPin size={18} color={colors.textMuted} />}
                       </View>
-                    )}
-                  </TouchableOpacity>
+                      <View style={styles.resultName}>
+                        <Text variant={place.isPort ? "bodyStrong" : "body"} tone={place.isPort ? "primary" : "default"}>
+                          {place.name}
+                        </Text>
+                        {place.address ? (
+                          <Text variant="caption" tone="muted" numberOfLines={1}>
+                            {place.address}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </View>
+                    {isResolving ? (
+                      <ActivityIndicator size="small" color={colors.primary} />
+                    ) : place.isPort ? (
+                      <Badge label="Customs" tone="brand" />
+                    ) : null}
+                  </Pressable>
                 );
               }}
             />
@@ -260,154 +215,67 @@ export const LocationSearchModal = ({
 const styles = StyleSheet.create({
   modalContainer: {
     flex: 1,
-    backgroundColor: palette.ivory[200],
+    backgroundColor: colors.background,
   },
   innerContainer: {
     flex: 1,
-    backgroundColor: palette.ivory[200],
+    backgroundColor: colors.background,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  backBtn: {
-    padding: 4,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
   },
   headerTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: colors.primary,
+    flex: 1,
+    marginHorizontal: spacing.md,
+  },
+  headerSpacer: {
+    width: 40,
   },
   searchBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: palette.white,
-    borderRadius: 12,
-    marginHorizontal: 16,
-    marginBottom: 16,
-    borderWidth: 1.5,
-    borderColor: palette.gray[200],
-    height: 48,
-    paddingHorizontal: 12,
-  },
-  searchIcon: {
-    marginRight: 8,
-  },
-  input: {
-    flex: 1,
-    fontSize: 16,
-    color: palette.gray[900],
-    paddingVertical: 8,
-  },
-  clearBtn: {
-    padding: 4,
-  },
-  loadingContainer: {
-    padding: 24,
-    alignItems: "center",
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.lg,
   },
   listContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 24,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing["2xl"],
   },
   sectionHeader: {
-    fontSize: 11,
-    fontWeight: "bold",
-    color: palette.gray[400], // subtle gray
-    letterSpacing: 0.8,
-    marginTop: 20,
-    marginBottom: 8,
-    textTransform: "uppercase",
+    marginTop: spacing.xl,
+    marginBottom: spacing.sm,
   },
   resultItem: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: palette.white,
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 8,
+    minHeight: layout.touchMin,
+    backgroundColor: colors.surface,
+    padding: spacing.lg,
+    borderRadius: radius.md,
+    marginBottom: spacing.sm,
     borderWidth: 1,
-    borderColor: palette.gray[100],
+    borderColor: colors.border,
   },
   resultLeft: {
     flexDirection: "row",
     alignItems: "center",
     flex: 1,
   },
-  anchorWrapper: {
-    marginRight: 12,
-  },
-  pinWrapper: {
-    marginRight: 12,
+  iconWrapper: {
+    marginRight: spacing.md,
   },
   resultName: {
-    fontSize: 15,
-    color: palette.gray[700],
-    fontWeight: "500",
-  },
-  resultNamePort: {
-    fontWeight: "600",
-    color: colors.primary,
-  },
-  portBadge: {
-    backgroundColor: palette.forest[50],
-    borderWidth: 1,
-    borderColor: palette.emerald[200],
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  portBadgeText: {
-    fontSize: 9,
-    fontWeight: "bold",
-    color: colors.primary,
+    flexShrink: 1,
+    gap: spacing.xxs,
   },
   emptyContainer: {
-    padding: 32,
+    padding: spacing["3xl"],
     alignItems: "center",
-  },
-  emptyText: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: palette.gray[700],
-    textAlign: "center",
   },
   emptySubText: {
-    fontSize: 12,
-    color: palette.gray[500],
-    textAlign: "center",
-    marginTop: 8,
-    lineHeight: 18,
-  },
-  introContainer: {
-    paddingHorizontal: 16,
-  },
-  introHeader: {
-    fontSize: 14,
-    fontWeight: "bold",
-    color: colors.primary,
-    marginBottom: 12,
-    marginTop: 8,
-  },
-  suggestionsList: {
-    gap: 8,
-  },
-  suggestionItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: palette.white,
-    padding: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: palette.gray[100],
-  },
-  suggestionText: {
-    fontSize: 14,
-    color: palette.gray[700],
-    flex: 1,
+    marginTop: spacing.sm,
   },
 });

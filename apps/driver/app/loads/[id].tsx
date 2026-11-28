@@ -1,18 +1,14 @@
-import { useState } from "react";
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { AlertTriangle, ArrowDown, MapPin } from "lucide-react-native";
-import { apiErrorMessage } from "@a2b/api-client";
-import { formatMoney, getMarket, statusMeta } from "@a2b/core";
-import { cargoLabel } from "@a2b/features";
-import { Badge, Button, Card, colors, layout, palette, ScreenHeader, spacing, Text } from "@a2b/ui";
+import { cargoLabel, formatMarketTime, formatMoney, getMarket, statusMeta } from "@a2b/core";
+import { Badge, Button, Card, colors, layout, palette, radius, ScreenHeader, spacing, Text } from "@a2b/ui";
 import { cargoNotes } from "@/components/cargoNotes";
-import { api } from "@/lib/session";
-import { keys, useInvalidate, useLoad } from "@/lib/queries";
+import { QueryFallback, useAcceptLoad } from "@a2b/features";
+import { useLoad } from "@/lib/queries";
+import { useSession } from "@/lib/session";
 
-const formatDate = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
 
 /** Mission overview for an open load, with the accept CTA. */
 export default function LoadOverviewScreen() {
@@ -20,31 +16,23 @@ export default function LoadOverviewScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const loadId = Number(id);
   const load = useLoad(loadId);
-  const invalidate = useInvalidate();
-  const [isAccepting, setIsAccepting] = useState(false);
+  // Drivers accept loads themselves only once verified (fleets can still dispatch them)
+  const isVerified = useSession((st) => st.user?.driverProfile?.verificationStatus === "VERIFIED");
+  const accept = useAcceptLoad(loadId);
 
   if (!load.data) {
     return (
       <SafeAreaView style={styles.safe}>
         <ScreenHeader title="Load" onBackPress={() => router.back()} />
+        <QueryFallback error={load.error} onRetry={() => load.refetch()} errorMessage="We couldn't load this load." />
       </SafeAreaView>
     );
   }
   const l = load.data;
   const notes = cargoNotes(l.cargo, l.isImport);
 
-  const accept = async () => {
-    setIsAccepting(true);
-    try {
-      await api.loads.accept({ params: { id: loadId }, body: {} });
-      await invalidate(keys.myLoads, keys.board, keys.load(loadId));
-      router.replace({ pathname: "/trip/[id]", params: { id: String(loadId) } });
-    } catch (err) {
-      Alert.alert("Couldn't accept this load", apiErrorMessage(err));
-    } finally {
-      setIsAccepting(false);
-    }
-  };
+  const acceptLoad = () =>
+    accept.mutate({}, { onSuccess: () => router.replace({ pathname: "/trip/[id]", params: { id: String(loadId) } }) });
 
   return (
     <SafeAreaView style={styles.safe} edges={["bottom"]}>
@@ -63,9 +51,9 @@ export default function LoadOverviewScreen() {
         </Card>
 
         <Card style={styles.section}>
-          <Place label="Pickup" value={l.pickupSummary} when={formatDate(l.readyAt)} />
+          <Place label="Pickup" value={l.pickupSummary} when={formatMarketTime(l.readyAt, getMarket(l.market), "weekdayDateTime")} />
           <ArrowDown size={18} color={colors.textMuted} />
-          <Place label="Drop-off" value={l.dropoffSummary} when={`by ${formatDate(l.deadlineAt)}`} />
+          <Place label="Drop-off" value={l.dropoffSummary} when={`by ${formatMarketTime(l.deadlineAt, getMarket(l.market), "weekdayDateTime")}`} />
           <Text variant="caption" tone="muted">
             Exact addresses and contacts unlock once the shipper funds escrow.
           </Text>
@@ -86,8 +74,14 @@ export default function LoadOverviewScreen() {
           ))}
         </Card>
 
-        {l.status === "OPEN" ? (
-          <Button title="Accept load" onPress={accept} loading={isAccepting} />
+        {l.status === "OPEN" && !isVerified ? (
+          <Card style={styles.notice} padding="lg">
+            <Text variant="bodySm" color={palette.amber[900]}>
+              Your licence is still being verified. Until then you can take the jobs your fleet dispatches to you.
+            </Text>
+          </Card>
+        ) : l.status === "OPEN" ? (
+          <Button title="Accept load" onPress={acceptLoad} loading={accept.isPending} />
         ) : (
           <Badge label={statusMeta[l.status].label} tone={statusMeta[l.status].tone} dot />
         )}
@@ -134,7 +128,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     alignItems: "flex-start",
     padding: spacing.md,
-    borderRadius: 8,
+    borderRadius: radius.sm,
     backgroundColor: palette.amber[50],
   },
+  notice: { backgroundColor: colors.warningMuted, borderColor: colors.warningMuted },
 });

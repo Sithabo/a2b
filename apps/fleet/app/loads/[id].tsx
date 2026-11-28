@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
-import { Alert, Linking, ScrollView, StyleSheet, View } from "react-native";
+import { Linking, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ArrowDown, Clock, MapPin, Phone, ShieldCheck, Truck } from "lucide-react-native";
-import { formatMoney, getMarket, statusMeta, vehicleClasses } from "@a2b/core";
-import { apiErrorMessage } from "@a2b/api-client";
+import { cargoLabel, formatMarketTime, formatMoney, getMarket, statusMeta, vehicleClasses } from "@a2b/core";
+import { AuthImage, Avatar, confirmAction, LoadTimeline, QueryFallback, useAcceptLoad, useAssignLoad, useWithdrawLoad } from "@a2b/features";
 import {
   Badge,
   Button,
@@ -15,16 +15,13 @@ import {
   layout,
   palette,
   PlateBadge,
+  radius,
   ScreenHeader,
   spacing,
   Text,
 } from "@a2b/ui";
-import { cargoLabel } from "@a2b/features";
-import { api } from "@/lib/session";
-import { buildRoster, keys, useDrivers, useFleetLoads, useInvalidate, useLoad, useVehicles } from "@/lib/queries";
+import { buildRoster, useDrivers, useFleetLoads, useLoad, useVehicles } from "@/lib/queries";
 
-const formatDate = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
 
 export default function LoadDetailScreen() {
   const router = useRouter();
@@ -34,9 +31,11 @@ export default function LoadDetailScreen() {
   const vehicles = useVehicles();
   const drivers = useDrivers();
   const fleetLoads = useFleetLoads();
-  const invalidate = useInvalidate();
   const [truckId, setTruckId] = useState<string | null>(null);
-  const [isWorking, setIsWorking] = useState(false);
+  const accept = useAcceptLoad(loadId, { errorTitle: "Couldn't dispatch" });
+  const withdrawal = useWithdrawLoad(loadId);
+  const assign = useAssignLoad(loadId);
+  const isWorking = accept.isPending || withdrawal.isPending;
 
   const idleTrucks = useMemo(
     () =>
@@ -48,6 +47,7 @@ export default function LoadDetailScreen() {
     return (
       <SafeAreaView style={styles.safe}>
         <ScreenHeader title="Load" onBackPress={() => router.back()} />
+        <QueryFallback error={load.error} onRetry={() => load.refetch()} errorMessage="We couldn't load this load." />
       </SafeAreaView>
     );
   }
@@ -58,30 +58,20 @@ export default function LoadDetailScreen() {
   const isOpen = l.status === "OPEN";
   const isOurs = l.fleetId !== null;
 
-  const run = async (action: () => Promise<unknown>, failTitle: string) => {
-    setIsWorking(true);
-    try {
-      await action();
-      await invalidate(keys.load(loadId), keys.board, keys.fleetLoads);
-    } catch (err) {
-      Alert.alert(failTitle, apiErrorMessage(err));
-    } finally {
-      setIsWorking(false);
-    }
+  const dispatch = () => accept.mutate({ vehicleId: Number(truckId) });
+  // Until pickup the fleet can send a different truck (its driver comes with it)
+  const canReassign = isOurs && (l.status === "MATCHED" || l.status === "SECURED");
+  const reassign = () => assign.mutate({ vehicleId: Number(truckId) }, { onSuccess: () => setTruckId(null) });
+
+  const withdraw = async () => {
+    const confirmed = await confirmAction({
+      title: "Withdraw from this load?",
+      message: "It goes back on the load board for other carriers.",
+      confirmLabel: "Withdraw",
+      destructive: true,
+    });
+    if (confirmed) withdrawal.mutate();
   };
-
-  const dispatch = () =>
-    run(() => api.loads.accept({ params: { id: loadId }, body: { vehicleId: Number(truckId) } }), "Couldn't dispatch");
-
-  const withdraw = () =>
-    Alert.alert("Withdraw from this load?", "It goes back on the load board for other carriers.", [
-      { text: "Keep it", style: "cancel" },
-      {
-        text: "Withdraw",
-        style: "destructive",
-        onPress: () => run(() => api.loads.withdraw({ params: { id: loadId } }), "Couldn't withdraw"),
-      },
-    ]);
 
   return (
     <SafeAreaView style={styles.safe} edges={["bottom"]}>
@@ -100,8 +90,8 @@ export default function LoadDetailScreen() {
             <Place icon={MapPin} label="Drop-off" value={l.location?.dropoffAddress ?? l.dropoffSummary} />
           </View>
           <View style={styles.specs}>
-            <Spec label="Ready" value={formatDate(l.readyAt)} />
-            <Spec label="Deliver by" value={formatDate(l.deadlineAt)} />
+            <Spec label="Ready" value={formatMarketTime(l.readyAt, market)} />
+            <Spec label="Deliver by" value={formatMarketTime(l.deadlineAt, market)} />
             <Spec label="Weight" value={l.weightKg ? `${(l.weightKg / 1000).toFixed(1)} t` : "—"} />
           </View>
           {l.isImport && (
@@ -120,6 +110,9 @@ export default function LoadDetailScreen() {
             </View>
             <Text variant="bodySm" color={palette.amber[900]}>
               Hold the truck until payment is secured. Pickup address and contacts unlock as soon as it is.
+              {l.escrow?.fundingDueAt
+                ? ` If it isn't funded by ${formatMarketTime(l.escrow.fundingDueAt, market)}, the load goes back on the board.`
+                : ""}
             </Text>
           </Card>
         )}
@@ -144,7 +137,8 @@ export default function LoadDetailScreen() {
               Dispatched
             </Text>
             <View style={styles.row}>
-              <Text variant="bodyStrong" style={{ flex: 1 }}>
+              <Avatar path={l.carrier.driverAvatarPath} name={l.carrier.driverName} size={40} />
+              <Text variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>
                 {l.carrier.driverName ?? "Driver"}
               </Text>
               {l.carrier.vehicle && <PlateBadge plate={l.carrier.vehicle.plate} size="sm" />}
@@ -155,6 +149,33 @@ export default function LoadDetailScreen() {
                 {vehicleClasses[l.carrier.vehicle.vehicleClass].label}
               </Text>
             )}
+          </Card>
+        )}
+
+        {/* What happened so far; board loads have no history yet */}
+        {isOurs && !isOpen && (
+          <Card style={styles.section}>
+            <Text variant="label" tone="secondary">
+              Progress
+            </Text>
+            <LoadTimeline load={l} audience="fleet" pollMs={30_000} />
+          </Card>
+        )}
+
+        {l.delivery && (
+          <Card style={styles.section}>
+            <Text variant="label" tone="secondary">
+              Proof of delivery
+            </Text>
+            <AuthImage
+              path={`loads/${l.id}/delivery-photo`}
+              style={styles.proofPhoto}
+              accessibilityLabel="The driver's photo of the delivered cargo"
+            />
+            <Text variant="bodyStrong">Received by {l.delivery.receiverName}</Text>
+            <Text variant="caption" tone="muted">
+              {formatMarketTime(l.delivery.deliveredAt, market)}
+            </Text>
           </Card>
         )}
 
@@ -179,6 +200,38 @@ export default function LoadDetailScreen() {
                 title="No idle trucks with a driver"
                 message="Free up a truck or assign a driver to an idle one to take this load."
               />
+            )}
+          </View>
+        )}
+
+        {canReassign && (
+          <View style={styles.section}>
+            <Text variant="h3">Change truck</Text>
+            <Text variant="bodySm" tone="secondary">
+              Until pickup you can send a different truck. Its assigned driver takes the job.
+            </Text>
+            {idleTrucks.length ? (
+              <>
+                <ChipGroup
+                  value={truckId}
+                  onChange={setTruckId}
+                  options={idleTrucks.map((t) => ({
+                    value: String(t.vehicle.id),
+                    label: `${t.vehicle.plate} · ${t.driver?.fullName ?? t.driver?.phone}`,
+                  }))}
+                />
+                <Button
+                  title="Send this truck instead"
+                  variant="secondary"
+                  onPress={reassign}
+                  loading={assign.isPending}
+                  disabled={!truckId}
+                />
+              </>
+            ) : (
+              <Text variant="bodySm" tone="muted">
+                No other idle trucks with a driver right now.
+              </Text>
             )}
           </View>
         )}
@@ -241,4 +294,5 @@ const styles = StyleSheet.create({
   route: { gap: spacing.xs },
   specs: { flexDirection: "row", gap: spacing.md },
   amber: { backgroundColor: palette.amber[50], borderColor: palette.amber[200] },
+  proofPhoto: { width: "100%", aspectRatio: 4 / 3, borderRadius: radius.sm },
 });

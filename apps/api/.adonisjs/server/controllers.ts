@@ -4,10 +4,16 @@
  */
 
 export const controllers = {
+  AdminDrivers: () => import('#controllers/admin_drivers_controller'),
   Auth: () => import('#controllers/auth_controller'),
+  Avatars: () => import('#controllers/avatars_controller'),
+  DriverDocuments: () => import('#controllers/driver_documents_controller'),
   Escrow: () => import('#controllers/escrow_controller'),
+  FleetInvites: () => import('#controllers/fleet_invites_controller'),
   Fleets: () => import('#controllers/fleets_controller'),
   LoadDocuments: () => import('#controllers/load_documents_controller'),
   Loads: () => import('#controllers/loads_controller'),
   Me: () => import('#controllers/me_controller'),
+  PaymentWebhooks: () => import('#controllers/payment_webhooks_controller'),
+  Places: () => import('#controllers/places_controller'),
 }

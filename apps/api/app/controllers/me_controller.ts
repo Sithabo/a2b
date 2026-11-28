@@ -2,7 +2,10 @@ import type { HttpContext } from '@adonisjs/core/http'
 import { getMarket, isValidTaxId } from '@a2b/core'
 import ShipperProfile from '#models/shipper_profile'
 import DriverProfile from '#models/driver_profile'
+import db from '@adonisjs/lucid/services/db'
 import DomainError from '#exceptions/domain_error'
+import { deleteAccount } from '#services/account_service'
+import { onVerificationInputChanged } from '#services/driver_verification_service'
 import UserTransformer from '#transformers/user_transformer'
 import {
   driverProfileValidator,
@@ -20,7 +23,14 @@ export default class MeController {
   async update({ auth, request, serialize }: HttpContext) {
     const user = auth.getUserOrFail()
     user.merge(await request.validateUsing(updateMeValidator))
-    await user.save()
+    try {
+      await user.save()
+    } catch (error) {
+      // users.email is unique ignoring case
+      if ((error as { code?: string }).code === '23505')
+        throw DomainError.conflict('Another account already uses this email', 'E_EMAIL_TAKEN')
+      throw error
+    }
     return serialize(UserTransformer.transform(user))
   }
 
@@ -51,8 +61,16 @@ export default class MeController {
     const data = await request.validateUsing(driverProfileValidator)
     const existing = await DriverProfile.findBy('userId', user.id)
     if (existing) {
-      existing.merge(data)
-      await existing.save()
+      // A verified licence that changes has to be checked again
+      const licenceChanged =
+        (data.licenseNumber !== undefined && data.licenseNumber !== existing.licenseNumber) ||
+        (data.licenseClass !== undefined && data.licenseClass !== existing.licenseClass)
+      await db.transaction(async (trx) => {
+        existing.useTransaction(trx)
+        existing.merge(data)
+        await existing.save()
+        if (licenceChanged) await onVerificationInputChanged(existing, user.market, trx)
+      })
     } else {
       if (!data.licenseNumber) {
         throw DomainError.invalid('Add your driving licence number', 'E_LICENSE_REQUIRED')
@@ -66,5 +84,11 @@ export default class MeController {
     }
     await user.load((loader) => loader.load('driverProfile'))
     return serialize(UserTransformer.transform(user))
+  }
+
+  /** Deletes the signed-in user's account; see account_service for what happens to their data. */
+  async destroy({ auth }: HttpContext) {
+    await deleteAccount(auth.getUserOrFail())
+    return { message: 'Account deleted' }
   }
 }

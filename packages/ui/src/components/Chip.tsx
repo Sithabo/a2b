@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { colors } from '../tokens/colors.ts';
 import { radius, spacing } from '../tokens/layout.ts';
+import { fontFamily } from '../tokens/fonts.ts';
 import { Text } from './Text.tsx';
 
 export interface ChipProps {
@@ -16,6 +17,8 @@ export function Chip({ label, selected = false, onPress, icon: Icon }: ChipProps
   const fg = selected ? colors.onPrimary : colors.text;
   return (
     <Pressable
+      // Chips are 40pt tall; extend the touch target to the 48pt minimum
+      hitSlop={4}
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
@@ -64,7 +67,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   selected: { backgroundColor: colors.primary, borderColor: colors.primary },
-  label: { fontWeight: '600' },
+  label: { fontFamily: fontFamily.semibold },
   row: { flexDirection: 'row', gap: spacing.sm },
   wrap: { flexWrap: 'wrap' },
 });

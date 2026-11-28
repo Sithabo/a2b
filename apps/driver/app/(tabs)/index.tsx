@@ -1,14 +1,14 @@
 import { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, View } from "react-native";
+import { StyleSheet, Switch, View } from "react-native";
 import { useRouter } from "expo-router";
 import { ArrowRight, Moon, PackageSearch, ShieldAlert } from "lucide-react-native";
 import { apiErrorMessage } from "@a2b/api-client";
 import { formatMoney, getMarket, statusMeta } from "@a2b/core";
-import { LoadCard } from "@a2b/features";
-import { Badge, Card, colors, EmptyState, palette, radius, spacing, Text } from "@a2b/ui";
-import { ScreenScroll } from "@/components/ScreenScroll";
+import { LoadCard, notify, QueryFallback } from "@a2b/features";
+import { Badge, Card, colors, EmptyState, palette, ScreenScroll, spacing, Text } from "@a2b/ui";
+import { FleetInviteCard } from "@/components/FleetInviteCard";
 import { api, session, useSession } from "@/lib/session";
-import { currentJob, useLoadBoard, useMyLoads } from "@/lib/queries";
+import { currentJob, useFleetInvites, useLoadBoard, useMyLoads } from "@/lib/queries";
 
 export default function JobsScreen() {
   const router = useRouter();
@@ -20,6 +20,7 @@ export default function JobsScreen() {
   const mine = useMyLoads();
   const job = currentJob(mine.data);
   const board = useLoadBoard(onDuty && !job);
+  const invites = useFleetInvites();
 
   const toggleDuty = async (value: boolean) => {
     setIsToggling(true);
@@ -27,7 +28,7 @@ export default function JobsScreen() {
       await api.me.upsertDriverProfile({ body: { dutyStatus: value ? "AVAILABLE" : "OFF_DUTY" } });
       await session.refreshUser();
     } catch (err) {
-      Alert.alert("Couldn't change your status", apiErrorMessage(err));
+      notify("Couldn't change your status", apiErrorMessage(err));
     } finally {
       setIsToggling(false);
     }
@@ -35,6 +36,7 @@ export default function JobsScreen() {
 
   const refresh = () => {
     mine.refetch();
+    invites.refetch();
     if (onDuty) board.refetch();
     session.refreshUser().catch(() => {});
   };
@@ -69,19 +71,32 @@ export default function JobsScreen() {
         />
       </Card>
 
-      {profile?.verificationStatus === "PENDING" && (
-        <Card style={styles.notice} padding="lg">
+      {invites.data?.map((invite) => <FleetInviteCard key={invite.id} invite={invite} />)}
+
+      {profile && profile.verificationStatus !== "VERIFIED" && (
+        <Card
+          style={styles.notice}
+          padding="lg"
+          onPress={() => router.push("/verification")}
+          accessibilityLabel="Get verified"
+        >
           <ShieldAlert size={20} color={palette.amber[800]} />
           <Text variant="bodySm" color={palette.amber[900]} style={{ flex: 1 }}>
-            Your licence is being verified. You can still take jobs your fleet dispatches to you.
+            {profile.verificationStatus === "REJECTED"
+              ? "We couldn't verify your documents. Tap to see why and upload new ones."
+              : profile.submittedAt
+                ? "Your documents are being reviewed. Until then you can take jobs your fleet dispatches to you."
+                : "Upload your licence and ID to get verified. Until then you can take jobs your fleet dispatches to you."}
           </Text>
         </Card>
       )}
 
       {job && (
-        <Pressable
+        <Card
+          variant="brand"
           onPress={() => router.push({ pathname: "/trip/[id]", params: { id: String(job.id) } })}
-          style={({ pressed }) => [styles.jobCard, pressed && { opacity: 0.9 }]}
+          accessibilityLabel={`Current job: ${job.pickupSummary} to ${job.dropoffSummary}`}
+          style={styles.jobCard}
         >
           <View style={styles.row}>
             <Badge
@@ -104,7 +119,7 @@ export default function JobsScreen() {
               <ArrowRight size={18} color={colors.onPrimary} />
             </View>
           </View>
-        </Pressable>
+        </Card>
       )}
 
       {!job && (
@@ -112,9 +127,9 @@ export default function JobsScreen() {
           <Text variant="h2">Open loads</Text>
           {!onDuty ? (
             <EmptyState icon={Moon} title="You're off duty" message="Switch on above when you're ready for a load." />
-          ) : board.isPending ? (
-            <ActivityIndicator color={colors.primary} style={{ marginTop: spacing.xl }} />
-          ) : board.isSuccess && board.data.length === 0 ? (
+          ) : !board.data ? (
+            <QueryFallback error={board.error} onRetry={() => board.refetch()} />
+          ) : board.data.length === 0 ? (
             <EmptyState icon={PackageSearch} title="No open loads right now" message="Pull down to refresh." />
           ) : (
             board.data?.map((load) => (
@@ -141,7 +156,7 @@ const styles = StyleSheet.create({
     backgroundColor: palette.amber[50],
     borderColor: palette.amber[200],
   },
-  jobCard: { gap: spacing.md, padding: spacing.xl, borderRadius: radius.md, backgroundColor: colors.primary },
-  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
+  jobCard: { gap: spacing.md },
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   open: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
 });

@@ -6,6 +6,12 @@ import type { ApiDefinition } from './tree.d.ts'
 const placeholder: any = {}
 
 const routes = {
+  'payment_webhooks': {
+    methods: ["POST"],
+    pattern: '/api/v1/webhooks/payments',
+    tokens: [{"old":"/api/v1/webhooks/payments","type":0,"val":"api","end":""},{"old":"/api/v1/webhooks/payments","type":0,"val":"v1","end":""},{"old":"/api/v1/webhooks/payments","type":0,"val":"webhooks","end":""},{"old":"/api/v1/webhooks/payments","type":0,"val":"payments","end":""}],
+    types: placeholder as Registry['payment_webhooks']['types'],
+  },
   'auth.request_otp': {
     methods: ["POST"],
     pattern: '/api/v1/auth/otp',
@@ -36,6 +42,30 @@ const routes = {
     tokens: [{"old":"/api/v1/me","type":0,"val":"api","end":""},{"old":"/api/v1/me","type":0,"val":"v1","end":""},{"old":"/api/v1/me","type":0,"val":"me","end":""}],
     types: placeholder as Registry['me.update']['types'],
   },
+  'me.destroy': {
+    methods: ["DELETE"],
+    pattern: '/api/v1/me',
+    tokens: [{"old":"/api/v1/me","type":0,"val":"api","end":""},{"old":"/api/v1/me","type":0,"val":"v1","end":""},{"old":"/api/v1/me","type":0,"val":"me","end":""}],
+    types: placeholder as Registry['me.destroy']['types'],
+  },
+  'avatars.store': {
+    methods: ["POST"],
+    pattern: '/api/v1/me/avatar',
+    tokens: [{"old":"/api/v1/me/avatar","type":0,"val":"api","end":""},{"old":"/api/v1/me/avatar","type":0,"val":"v1","end":""},{"old":"/api/v1/me/avatar","type":0,"val":"me","end":""},{"old":"/api/v1/me/avatar","type":0,"val":"avatar","end":""}],
+    types: placeholder as Registry['avatars.store']['types'],
+  },
+  'avatars.destroy': {
+    methods: ["DELETE"],
+    pattern: '/api/v1/me/avatar',
+    tokens: [{"old":"/api/v1/me/avatar","type":0,"val":"api","end":""},{"old":"/api/v1/me/avatar","type":0,"val":"v1","end":""},{"old":"/api/v1/me/avatar","type":0,"val":"me","end":""},{"old":"/api/v1/me/avatar","type":0,"val":"avatar","end":""}],
+    types: placeholder as Registry['avatars.destroy']['types'],
+  },
+  'avatars.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/users/:id/avatar',
+    tokens: [{"old":"/api/v1/users/:id/avatar","type":0,"val":"api","end":""},{"old":"/api/v1/users/:id/avatar","type":0,"val":"v1","end":""},{"old":"/api/v1/users/:id/avatar","type":0,"val":"users","end":""},{"old":"/api/v1/users/:id/avatar","type":1,"val":"id","end":""},{"old":"/api/v1/users/:id/avatar","type":0,"val":"avatar","end":""}],
+    types: placeholder as Registry['avatars.show']['types'],
+  },
   'me.upsert_shipper_profile': {
     methods: ["PUT"],
     pattern: '/api/v1/me/shipper-profile',
@@ -48,6 +78,60 @@ const routes = {
     tokens: [{"old":"/api/v1/me/driver-profile","type":0,"val":"api","end":""},{"old":"/api/v1/me/driver-profile","type":0,"val":"v1","end":""},{"old":"/api/v1/me/driver-profile","type":0,"val":"me","end":""},{"old":"/api/v1/me/driver-profile","type":0,"val":"driver-profile","end":""}],
     types: placeholder as Registry['me.upsert_driver_profile']['types'],
   },
+  'driver_documents.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/me/driver-documents',
+    tokens: [{"old":"/api/v1/me/driver-documents","type":0,"val":"api","end":""},{"old":"/api/v1/me/driver-documents","type":0,"val":"v1","end":""},{"old":"/api/v1/me/driver-documents","type":0,"val":"me","end":""},{"old":"/api/v1/me/driver-documents","type":0,"val":"driver-documents","end":""}],
+    types: placeholder as Registry['driver_documents.index']['types'],
+  },
+  'driver_documents.store': {
+    methods: ["POST"],
+    pattern: '/api/v1/me/driver-documents',
+    tokens: [{"old":"/api/v1/me/driver-documents","type":0,"val":"api","end":""},{"old":"/api/v1/me/driver-documents","type":0,"val":"v1","end":""},{"old":"/api/v1/me/driver-documents","type":0,"val":"me","end":""},{"old":"/api/v1/me/driver-documents","type":0,"val":"driver-documents","end":""}],
+    types: placeholder as Registry['driver_documents.store']['types'],
+  },
+  'driver_documents.download': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/me/driver-documents/:id',
+    tokens: [{"old":"/api/v1/me/driver-documents/:id","type":0,"val":"api","end":""},{"old":"/api/v1/me/driver-documents/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/me/driver-documents/:id","type":0,"val":"me","end":""},{"old":"/api/v1/me/driver-documents/:id","type":0,"val":"driver-documents","end":""},{"old":"/api/v1/me/driver-documents/:id","type":1,"val":"id","end":""}],
+    types: placeholder as Registry['driver_documents.download']['types'],
+  },
+  'fleet_invites.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/me/fleet-invites',
+    tokens: [{"old":"/api/v1/me/fleet-invites","type":0,"val":"api","end":""},{"old":"/api/v1/me/fleet-invites","type":0,"val":"v1","end":""},{"old":"/api/v1/me/fleet-invites","type":0,"val":"me","end":""},{"old":"/api/v1/me/fleet-invites","type":0,"val":"fleet-invites","end":""}],
+    types: placeholder as Registry['fleet_invites.index']['types'],
+  },
+  'fleet_invites.accept': {
+    methods: ["POST"],
+    pattern: '/api/v1/me/fleet-invites/:id/accept',
+    tokens: [{"old":"/api/v1/me/fleet-invites/:id/accept","type":0,"val":"api","end":""},{"old":"/api/v1/me/fleet-invites/:id/accept","type":0,"val":"v1","end":""},{"old":"/api/v1/me/fleet-invites/:id/accept","type":0,"val":"me","end":""},{"old":"/api/v1/me/fleet-invites/:id/accept","type":0,"val":"fleet-invites","end":""},{"old":"/api/v1/me/fleet-invites/:id/accept","type":1,"val":"id","end":""},{"old":"/api/v1/me/fleet-invites/:id/accept","type":0,"val":"accept","end":""}],
+    types: placeholder as Registry['fleet_invites.accept']['types'],
+  },
+  'fleet_invites.decline': {
+    methods: ["POST"],
+    pattern: '/api/v1/me/fleet-invites/:id/decline',
+    tokens: [{"old":"/api/v1/me/fleet-invites/:id/decline","type":0,"val":"api","end":""},{"old":"/api/v1/me/fleet-invites/:id/decline","type":0,"val":"v1","end":""},{"old":"/api/v1/me/fleet-invites/:id/decline","type":0,"val":"me","end":""},{"old":"/api/v1/me/fleet-invites/:id/decline","type":0,"val":"fleet-invites","end":""},{"old":"/api/v1/me/fleet-invites/:id/decline","type":1,"val":"id","end":""},{"old":"/api/v1/me/fleet-invites/:id/decline","type":0,"val":"decline","end":""}],
+    types: placeholder as Registry['fleet_invites.decline']['types'],
+  },
+  'fleet_invites.leave': {
+    methods: ["POST"],
+    pattern: '/api/v1/me/fleet/leave',
+    tokens: [{"old":"/api/v1/me/fleet/leave","type":0,"val":"api","end":""},{"old":"/api/v1/me/fleet/leave","type":0,"val":"v1","end":""},{"old":"/api/v1/me/fleet/leave","type":0,"val":"me","end":""},{"old":"/api/v1/me/fleet/leave","type":0,"val":"fleet","end":""},{"old":"/api/v1/me/fleet/leave","type":0,"val":"leave","end":""}],
+    types: placeholder as Registry['fleet_invites.leave']['types'],
+  },
+  'places.search': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/places',
+    tokens: [{"old":"/api/v1/places","type":0,"val":"api","end":""},{"old":"/api/v1/places","type":0,"val":"v1","end":""},{"old":"/api/v1/places","type":0,"val":"places","end":""}],
+    types: placeholder as Registry['places.search']['types'],
+  },
+  'places.details': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/places/details',
+    tokens: [{"old":"/api/v1/places/details","type":0,"val":"api","end":""},{"old":"/api/v1/places/details","type":0,"val":"v1","end":""},{"old":"/api/v1/places/details","type":0,"val":"places","end":""},{"old":"/api/v1/places/details","type":0,"val":"details","end":""}],
+    types: placeholder as Registry['places.details']['types'],
+  },
   'fleets.store': {
     methods: ["POST"],
     pattern: '/api/v1/fleet',
@@ -59,6 +143,12 @@ const routes = {
     pattern: '/api/v1/fleet',
     tokens: [{"old":"/api/v1/fleet","type":0,"val":"api","end":""},{"old":"/api/v1/fleet","type":0,"val":"v1","end":""},{"old":"/api/v1/fleet","type":0,"val":"fleet","end":""}],
     types: placeholder as Registry['fleets.show']['types'],
+  },
+  'fleets.update': {
+    methods: ["PATCH"],
+    pattern: '/api/v1/fleet',
+    tokens: [{"old":"/api/v1/fleet","type":0,"val":"api","end":""},{"old":"/api/v1/fleet","type":0,"val":"v1","end":""},{"old":"/api/v1/fleet","type":0,"val":"fleet","end":""}],
+    types: placeholder as Registry['fleets.update']['types'],
   },
   'fleets.vehicles': {
     methods: ["GET","HEAD"],
@@ -78,6 +168,12 @@ const routes = {
     tokens: [{"old":"/api/v1/fleet/vehicles/:id","type":0,"val":"api","end":""},{"old":"/api/v1/fleet/vehicles/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/fleet/vehicles/:id","type":0,"val":"fleet","end":""},{"old":"/api/v1/fleet/vehicles/:id","type":0,"val":"vehicles","end":""},{"old":"/api/v1/fleet/vehicles/:id","type":1,"val":"id","end":""}],
     types: placeholder as Registry['fleets.update_vehicle']['types'],
   },
+  'fleets.delete_vehicle': {
+    methods: ["DELETE"],
+    pattern: '/api/v1/fleet/vehicles/:id',
+    tokens: [{"old":"/api/v1/fleet/vehicles/:id","type":0,"val":"api","end":""},{"old":"/api/v1/fleet/vehicles/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/fleet/vehicles/:id","type":0,"val":"fleet","end":""},{"old":"/api/v1/fleet/vehicles/:id","type":0,"val":"vehicles","end":""},{"old":"/api/v1/fleet/vehicles/:id","type":1,"val":"id","end":""}],
+    types: placeholder as Registry['fleets.delete_vehicle']['types'],
+  },
   'fleets.drivers': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/fleet/drivers',
@@ -89,6 +185,24 @@ const routes = {
     pattern: '/api/v1/fleet/drivers',
     tokens: [{"old":"/api/v1/fleet/drivers","type":0,"val":"api","end":""},{"old":"/api/v1/fleet/drivers","type":0,"val":"v1","end":""},{"old":"/api/v1/fleet/drivers","type":0,"val":"fleet","end":""},{"old":"/api/v1/fleet/drivers","type":0,"val":"drivers","end":""}],
     types: placeholder as Registry['fleets.add_driver']['types'],
+  },
+  'fleets.remove_driver': {
+    methods: ["DELETE"],
+    pattern: '/api/v1/fleet/drivers/:id',
+    tokens: [{"old":"/api/v1/fleet/drivers/:id","type":0,"val":"api","end":""},{"old":"/api/v1/fleet/drivers/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/fleet/drivers/:id","type":0,"val":"fleet","end":""},{"old":"/api/v1/fleet/drivers/:id","type":0,"val":"drivers","end":""},{"old":"/api/v1/fleet/drivers/:id","type":1,"val":"id","end":""}],
+    types: placeholder as Registry['fleets.remove_driver']['types'],
+  },
+  'fleets.invites': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/fleet/invites',
+    tokens: [{"old":"/api/v1/fleet/invites","type":0,"val":"api","end":""},{"old":"/api/v1/fleet/invites","type":0,"val":"v1","end":""},{"old":"/api/v1/fleet/invites","type":0,"val":"fleet","end":""},{"old":"/api/v1/fleet/invites","type":0,"val":"invites","end":""}],
+    types: placeholder as Registry['fleets.invites']['types'],
+  },
+  'fleets.cancel_invite': {
+    methods: ["POST"],
+    pattern: '/api/v1/fleet/invites/:id/cancel',
+    tokens: [{"old":"/api/v1/fleet/invites/:id/cancel","type":0,"val":"api","end":""},{"old":"/api/v1/fleet/invites/:id/cancel","type":0,"val":"v1","end":""},{"old":"/api/v1/fleet/invites/:id/cancel","type":0,"val":"fleet","end":""},{"old":"/api/v1/fleet/invites/:id/cancel","type":0,"val":"invites","end":""},{"old":"/api/v1/fleet/invites/:id/cancel","type":1,"val":"id","end":""},{"old":"/api/v1/fleet/invites/:id/cancel","type":0,"val":"cancel","end":""}],
+    types: placeholder as Registry['fleets.cancel_invite']['types'],
   },
   'loads.index': {
     methods: ["GET","HEAD"],
@@ -132,6 +246,12 @@ const routes = {
     tokens: [{"old":"/api/v1/loads/:id/accept","type":0,"val":"api","end":""},{"old":"/api/v1/loads/:id/accept","type":0,"val":"v1","end":""},{"old":"/api/v1/loads/:id/accept","type":0,"val":"loads","end":""},{"old":"/api/v1/loads/:id/accept","type":1,"val":"id","end":""},{"old":"/api/v1/loads/:id/accept","type":0,"val":"accept","end":""}],
     types: placeholder as Registry['loads.accept']['types'],
   },
+  'loads.assign': {
+    methods: ["POST"],
+    pattern: '/api/v1/loads/:id/assign',
+    tokens: [{"old":"/api/v1/loads/:id/assign","type":0,"val":"api","end":""},{"old":"/api/v1/loads/:id/assign","type":0,"val":"v1","end":""},{"old":"/api/v1/loads/:id/assign","type":0,"val":"loads","end":""},{"old":"/api/v1/loads/:id/assign","type":1,"val":"id","end":""},{"old":"/api/v1/loads/:id/assign","type":0,"val":"assign","end":""}],
+    types: placeholder as Registry['loads.assign']['types'],
+  },
   'loads.withdraw': {
     methods: ["POST"],
     pattern: '/api/v1/loads/:id/withdraw',
@@ -149,6 +269,18 @@ const routes = {
     pattern: '/api/v1/loads/:id/progress',
     tokens: [{"old":"/api/v1/loads/:id/progress","type":0,"val":"api","end":""},{"old":"/api/v1/loads/:id/progress","type":0,"val":"v1","end":""},{"old":"/api/v1/loads/:id/progress","type":0,"val":"loads","end":""},{"old":"/api/v1/loads/:id/progress","type":1,"val":"id","end":""},{"old":"/api/v1/loads/:id/progress","type":0,"val":"progress","end":""}],
     types: placeholder as Registry['loads.progress']['types'],
+  },
+  'loads.deliver': {
+    methods: ["POST"],
+    pattern: '/api/v1/loads/:id/deliver',
+    tokens: [{"old":"/api/v1/loads/:id/deliver","type":0,"val":"api","end":""},{"old":"/api/v1/loads/:id/deliver","type":0,"val":"v1","end":""},{"old":"/api/v1/loads/:id/deliver","type":0,"val":"loads","end":""},{"old":"/api/v1/loads/:id/deliver","type":1,"val":"id","end":""},{"old":"/api/v1/loads/:id/deliver","type":0,"val":"deliver","end":""}],
+    types: placeholder as Registry['loads.deliver']['types'],
+  },
+  'loads.delivery_photo': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/loads/:id/delivery-photo',
+    tokens: [{"old":"/api/v1/loads/:id/delivery-photo","type":0,"val":"api","end":""},{"old":"/api/v1/loads/:id/delivery-photo","type":0,"val":"v1","end":""},{"old":"/api/v1/loads/:id/delivery-photo","type":0,"val":"loads","end":""},{"old":"/api/v1/loads/:id/delivery-photo","type":1,"val":"id","end":""},{"old":"/api/v1/loads/:id/delivery-photo","type":0,"val":"delivery-photo","end":""}],
+    types: placeholder as Registry['loads.delivery_photo']['types'],
   },
   'escrow.deposit': {
     methods: ["POST"],
@@ -185,6 +317,30 @@ const routes = {
     pattern: '/api/v1/loads/:id/documents/:documentId',
     tokens: [{"old":"/api/v1/loads/:id/documents/:documentId","type":0,"val":"api","end":""},{"old":"/api/v1/loads/:id/documents/:documentId","type":0,"val":"v1","end":""},{"old":"/api/v1/loads/:id/documents/:documentId","type":0,"val":"loads","end":""},{"old":"/api/v1/loads/:id/documents/:documentId","type":1,"val":"id","end":""},{"old":"/api/v1/loads/:id/documents/:documentId","type":0,"val":"documents","end":""},{"old":"/api/v1/loads/:id/documents/:documentId","type":1,"val":"documentId","end":""}],
     types: placeholder as Registry['load_documents.download']['types'],
+  },
+  'admin_drivers.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/admin/drivers',
+    tokens: [{"old":"/api/v1/admin/drivers","type":0,"val":"api","end":""},{"old":"/api/v1/admin/drivers","type":0,"val":"v1","end":""},{"old":"/api/v1/admin/drivers","type":0,"val":"admin","end":""},{"old":"/api/v1/admin/drivers","type":0,"val":"drivers","end":""}],
+    types: placeholder as Registry['admin_drivers.index']['types'],
+  },
+  'admin_drivers.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/admin/drivers/:id',
+    tokens: [{"old":"/api/v1/admin/drivers/:id","type":0,"val":"api","end":""},{"old":"/api/v1/admin/drivers/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/admin/drivers/:id","type":0,"val":"admin","end":""},{"old":"/api/v1/admin/drivers/:id","type":0,"val":"drivers","end":""},{"old":"/api/v1/admin/drivers/:id","type":1,"val":"id","end":""}],
+    types: placeholder as Registry['admin_drivers.show']['types'],
+  },
+  'admin_drivers.document': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/admin/drivers/:id/documents/:documentId',
+    tokens: [{"old":"/api/v1/admin/drivers/:id/documents/:documentId","type":0,"val":"api","end":""},{"old":"/api/v1/admin/drivers/:id/documents/:documentId","type":0,"val":"v1","end":""},{"old":"/api/v1/admin/drivers/:id/documents/:documentId","type":0,"val":"admin","end":""},{"old":"/api/v1/admin/drivers/:id/documents/:documentId","type":0,"val":"drivers","end":""},{"old":"/api/v1/admin/drivers/:id/documents/:documentId","type":1,"val":"id","end":""},{"old":"/api/v1/admin/drivers/:id/documents/:documentId","type":0,"val":"documents","end":""},{"old":"/api/v1/admin/drivers/:id/documents/:documentId","type":1,"val":"documentId","end":""}],
+    types: placeholder as Registry['admin_drivers.document']['types'],
+  },
+  'admin_drivers.review': {
+    methods: ["POST"],
+    pattern: '/api/v1/admin/drivers/:id/review',
+    tokens: [{"old":"/api/v1/admin/drivers/:id/review","type":0,"val":"api","end":""},{"old":"/api/v1/admin/drivers/:id/review","type":0,"val":"v1","end":""},{"old":"/api/v1/admin/drivers/:id/review","type":0,"val":"admin","end":""},{"old":"/api/v1/admin/drivers/:id/review","type":0,"val":"drivers","end":""},{"old":"/api/v1/admin/drivers/:id/review","type":1,"val":"id","end":""},{"old":"/api/v1/admin/drivers/:id/review","type":0,"val":"review","end":""}],
+    types: placeholder as Registry['admin_drivers.review']['types'],
   },
 } as const satisfies Record<string, AdonisEndpoint>
 

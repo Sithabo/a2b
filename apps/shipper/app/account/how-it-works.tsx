@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, StyleSheet, ScrollView } from "react-native";
+import { View, StyleSheet, ScrollView } from "react-native";
 import { useRouter } from "expo-router";
 import {
   FileText,
@@ -9,10 +9,12 @@ import {
   Navigation,
   CheckCircle,
 } from "lucide-react-native";
-import { colors, palette, ScreenHeader } from "@a2b/ui";
+import { Card, colors, layout, radius, ScreenHeader, spacing, Text } from "@a2b/ui";
+import { useMarket } from "@/store/useMarket";
 
 export default function HowItWorksScreen() {
   const router = useRouter();
+  const market = useMarket();
 
   const steps = [
     {
@@ -22,13 +24,13 @@ export default function HowItWorksScreen() {
     },
     {
       icon: DollarSign,
-      title: "2. Set Your Offer",
-      desc: "Use the interactive pricing slider to place your bidding rate. Itemized surcharge rows display exact regulatory fees transparently.",
+      title: "2. Set Your Price",
+      desc: "Set the price you'll pay with the offer slider; it starts from a recommendation for your cargo. The first verified carrier to accept it gets the job.",
     },
     {
       icon: Truck,
       title: "3. Match with Drivers",
-      desc: "Registered, vetted freight carriers in Guyana will view your load and accept the shipment. You get full visibility of the driver and truck profiles.",
+      desc: `Verified carriers in ${market.name} see your load and accept it. Once you fund escrow you see the driver, the truck and their contact details.`,
     },
     {
       icon: ShieldCheck,
@@ -37,8 +39,8 @@ export default function HowItWorksScreen() {
     },
     {
       icon: Navigation,
-      title: "5. Real-Time Tracking",
-      desc: "Follow your shipment live on our GPS tracking map. Monitor delivery progress milestones from Georgetown ports to regional address hubs.",
+      title: "5. Track Each Step",
+      desc: "Follow the shipment as the driver confirms pickup and arrival. At drop-off they photograph the cargo and record who received it.",
     },
     {
       icon: CheckCircle,
@@ -48,7 +50,7 @@ export default function HowItWorksScreen() {
   ];
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background || palette.gray[50] }]}>
+    <View style={styles.container}>
       <ScreenHeader
         title="How A2B Works"
         subtitle="Step-by-step freight shipping guide"
@@ -57,24 +59,24 @@ export default function HowItWorksScreen() {
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <Text style={styles.introHeading}>Seamless Freight Logistics</Text>
-        <Text style={styles.introSub}>
-          A2B connects shippers directly with trusted carriers across Guyana's industrial corridors. Follow our simple process to post and track your shipments safely:
+        <Text variant="h1" tone="primary" style={styles.introHeading}>Seamless Freight Logistics</Text>
+        <Text variant="bodySm" tone="secondary" style={styles.introSub}>
+          A2B connects shippers directly with trusted carriers across {market.name}. Follow our simple process to post and track your shipments safely:
         </Text>
 
         <View style={styles.stepsList}>
           {steps.map((step, index) => {
             const Icon = step.icon;
             return (
-              <View key={index} style={styles.stepCard}>
+              <Card key={index} style={styles.stepCard}>
                 <View style={styles.iconContainer}>
                   <Icon color={colors.primary} size={24} />
                 </View>
                 <View style={styles.stepContent}>
-                  <Text style={styles.stepTitle}>{step.title}</Text>
-                  <Text style={styles.stepDesc}>{step.desc}</Text>
+                  <Text variant="bodyStrong">{step.title}</Text>
+                  <Text variant="bodySm" tone="muted">{step.desc}</Text>
                 </View>
-              </View>
+              </Card>
             );
           })}
         </View>
@@ -86,60 +88,35 @@ export default function HowItWorksScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: colors.background,
   },
   scrollContent: {
-    padding: 20,
-    paddingBottom: 40,
+    padding: layout.gutter,
+    paddingBottom: spacing['4xl'],
   },
   introHeading: {
-    fontSize: 22,
-    fontWeight: "900",
-    color: colors.primary,
-    marginBottom: 8,
+    marginBottom: spacing.sm,
   },
   introSub: {
-    fontSize: 14,
-    color: palette.gray[600],
-    lineHeight: 22,
-    marginBottom: 24,
+    marginBottom: spacing['2xl'],
   },
   stepsList: {
-    gap: 16,
+    gap: spacing.lg,
   },
   stepCard: {
     flexDirection: "row",
-    backgroundColor: palette.white,
-    borderRadius: 20,
-    padding: 20,
-    gap: 16,
-    shadowColor: palette.black,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: palette.gray[100],
+    gap: spacing.lg,
   },
   iconContainer: {
     width: 48,
     height: 48,
-    borderRadius: 16,
-    backgroundColor: palette.forest[50],
+    borderRadius: radius.md,
+    backgroundColor: colors.primaryMuted,
     alignItems: "center",
     justifyContent: "center",
   },
   stepContent: {
     flex: 1,
-    gap: 4,
-  },
-  stepTitle: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: palette.gray[900],
-  },
-  stepDesc: {
-    fontSize: 13,
-    color: palette.gray[500],
-    lineHeight: 20,
+    gap: spacing.xs,
   },
 });

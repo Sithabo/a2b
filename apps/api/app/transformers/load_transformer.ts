@@ -1,5 +1,6 @@
 import type Load from '#models/load'
 import { BaseTransformer } from '@adonisjs/core/transformers'
+import { avatarPathOf } from '#services/avatar_service'
 
 export interface LoadViewOptions {
   /** Exact addresses and contacts — only for the shipper, or the carrier once escrow is funded. */
@@ -19,6 +20,7 @@ export default class LoadTransformer extends BaseTransformer<Load> {
     const escrow = this.resource.$preloaded.escrow ? this.resource.escrow : null
     const driver = this.resource.$preloaded.driver ? this.resource.driver : null
     const vehicle = this.resource.$preloaded.vehicle ? this.resource.vehicle : null
+    const delivery = this.resource.$preloaded.delivery ? this.resource.delivery : null
     return {
       ...this.pick(this.resource, [
         'id',
@@ -68,6 +70,7 @@ export default class LoadTransformer extends BaseTransformer<Load> {
           ? {
               driverName: driver.fullName,
               driverPhone: driver.phone,
+              driverAvatarPath: avatarPathOf(driver),
               vehicle: vehicle
                 ? {
                     plate: vehicle.plate,
@@ -80,12 +83,18 @@ export default class LoadTransformer extends BaseTransformer<Load> {
                 : null,
             }
           : null,
+      /** Proof of delivery; the photo is at GET /loads/:id/delivery-photo. */
+      delivery: delivery
+        ? { receiverName: delivery.receiverName, deliveredAt: delivery.createdAt }
+        : null,
       escrow: escrow
         ? {
             status: escrow.status,
             amount: escrow.amount,
             currency: escrow.currency,
             depositMethod: escrow.depositMethod,
+            /** Unfunded matches go back on the board after this. */
+            fundingDueAt: escrow.fundingDueAt,
             releaseCodeExpiresAt: escrow.releaseCodeExpiresAt,
           }
         : null,

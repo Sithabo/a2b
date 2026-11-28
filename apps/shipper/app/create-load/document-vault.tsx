@@ -1,48 +1,56 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
-  Text,
   ScrollView,
-  TextInput,
-  TouchableOpacity,
+  Pressable,
   StyleSheet,
   Modal,
-  Platform,
   Alert,
-  ActivityIndicator,
+  Platform,
 } from "react-native";
-import { useRouter, useLocalSearchParams } from "expo-router";
+import { confirmAction, notify } from "@a2b/features";
+import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system/legacy";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Lock,
   Upload,
   CheckCircle,
   X,
   Shield,
-  File,
   ChevronRight,
   ArrowLeft,
 } from "lucide-react-native";
-import { useShipmentStore } from "@/store/useShipmentStore";
-import { colors, palette, ScreenHeader } from "@a2b/ui";
+import { useShipmentStore, type DraftDocument } from "@/store/useShipmentStore";
+import {
+  Button,
+  IconButton,
+  ScreenHeader,
+  Text,
+  TextField,
+  colors,
+  elevation,
+  fontFamily,
+  layout,
+  palette,
+  radius,
+  spacing,
+} from "@a2b/ui";
 import { useMarket } from "@/store/useMarket";
-import { documentsFor } from "@a2b/core";
+import { cargoLabel, documentsFor, type DocumentRequirement } from "@a2b/core";
 import { apiErrorMessage } from "@a2b/api-client";
 import { api } from "@/lib/session";
-import { newLoadBody, uploadLoadDocument, useInvalidateLoads } from "@/lib/loads";
-
-interface DocumentInfo {
-  name: string;
-  size: string;
-  uri?: string;
-}
+import { loadKeys, newLoadBody, uploadLoadDocument, useInvalidateLoads, weightLabel } from "@/lib/loads";
 
 /** A requirement id from the market's customs document catalog (@a2b/core). */
 type SlotName = string;
+
+/** One upload slot: a catalog entry, or the bare requirement the API reports missing. */
+type VaultDocument = Pick<DocumentRequirement, "id" | "label" | "issuer" | "acceptedForms">;
 
 export default function DocumentVaultScreen() {
   const router = useRouter();
@@ -50,63 +58,71 @@ export default function DocumentVaultScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
 
-  const draftShipment = useShipmentStore((state) => state.draftShipment);
-  const setDraftShipment = useShipmentStore((state) => state.setDraftShipment);
-  const clearDraftShipment = useShipmentStore((state) => state.clearDraftShipment);
+  const draft = useShipmentStore((state) => state.draft);
+  const setDraft = useShipmentStore((state) => state.setDraft);
+  const clearDraft = useShipmentStore((state) => state.clearDraft);
   const resetRouteState = useShipmentStore((state) => state.resetRouteState);
   const pickupLocation = useShipmentStore((state) => state.pickupLocation);
   const dropoffLocation = useShipmentStore((state) => state.dropoffLocation);
 
-  // Get search params if routing from create-load screen
-  const params = useLocalSearchParams<{
-    pickup?: string;
-    delivery?: string;
-    cargoType?: string;
-    weight?: string;
-  }>();
+  // Shown for context; the draft is written by the cargo details step
+  const pickup = draft?.pickup?.name ?? pickupLocation?.name ?? "—";
+  const cargo = draft?.cargo ?? { type: "GENERAL_CARGO" as const };
 
-  // Restore from draft or params
-  const pickup = draftShipment?.pickup || pickupLocation?.name || params.pickup || "Georgetown Port";
-  const delivery = draftShipment?.delivery || dropoffLocation?.name || params.delivery || "";
-  const cargoType = draftShipment?.cargoType || params.cargoType || "general";
-  const weight = draftShipment?.weight || params.weight || "250";
+  const [containerId, setContainerId] = useState(draft?.containerId ?? "");
 
-  const [containerId, setContainerId] = useState(draftShipment?.containerId || "");
-
-  // Which documents this load needs depends on the market and the cargo sector.
-  const { required: requiredDocs } = documentsFor(
-    market.documents,
-    draftShipment?.cargo ?? { type: "GENERAL_CARGO" }
-  );
-
-  const [uploadedFiles, setUploadedFiles] = useState<Record<SlotName, DocumentInfo | null>>(
-    () => ({ ...(draftShipment?.documents as Record<SlotName, DocumentInfo | null> | undefined) })
+  const [uploadedFiles, setUploadedFiles] = useState<Record<SlotName, DraftDocument | null>>(
+    () => ({ ...draft?.documents })
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
-  // Server draft created on a previous (failed) submit, reused on retry.
-  const [serverLoadId, setServerLoadId] = useState<number | null>(null);
+  // Server draft created on a previous (failed) submit, reused on retry and kept with a saved draft.
+  const [serverLoadId, setServerLoadId] = useState<number | null>(draft?.serverLoadId ?? null);
   const invalidateLoads = useInvalidateLoads();
+  const queryClient = useQueryClient();
 
-  const [activeSlot, setActiveSlot] = useState<SlotName | null>(null);
-  const [isSubmissionComplete, setIsSubmissionComplete] = useState(false);
+  // Which documents this load needs depends on the market and the cargo sector.
+  const { required: localRequiredDocs } = documentsFor(market.documents, cargo);
+
+  // Once the load exists on the API, it says which documents are still missing
+  // (some may have been uploaded by an earlier attempt). Until that answer
+  // arrives, or when offline, the local catalog stands in.
+  const requirementsKey = [...loadKeys.detail(serverLoadId ?? 0), "requirements"] as const;
+  const { data: missingOnServer } = useQuery({
+    queryKey: requirementsKey,
+    enabled: !!serverLoadId,
+    queryFn: async () =>
+      (await api.loads.requirements({ params: { id: serverLoadId! } })).data.missing,
+  });
+  const requiredDocs: VaultDocument[] = missingOnServer
+    ? [
+        ...localRequiredDocs,
+        ...missingOnServer
+          .filter((doc) => !localRequiredDocs.some((local) => local.id === doc.id))
+          .map((doc) => market.documents.find((entry) => entry.id === doc.id) ?? doc),
+      ]
+    : localRequiredDocs;
+  const isOnServer = (slot: SlotName) =>
+    !!missingOnServer && !missingOnServer.some((doc) => doc.id === slot);
+  const docsToUpload = requiredDocs.filter((doc) => !isOnServer(doc.id));
+
+  // A ref, not state: the leave-screen listener must see it the moment the load is posted,
+  // before a re-render re-subscribes the listener.
+  const isSubmissionComplete = useRef(false);
 
   // Options & Preview Modals
   const [isOptionsModalOpen, setIsOptionsModalOpen] = useState(false);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<SlotName | null>(null);
 
-  // Processing Animation Overlay
-  const [isEnhancing, setIsEnhancing] = useState(false);
-
   // Check if everything is filled
   const isFormValid =
-    containerId.trim().length > 4 && requiredDocs.every((doc) => !!uploadedFiles[doc.id]);
+    containerId.trim().length > 4 && docsToUpload.every((doc) => !!uploadedFiles[doc.id]);
 
   // Intercept navigation to cache draft if incomplete
   useEffect(() => {
     const unsubscribe = navigation.addListener("beforeRemove", (e) => {
       // If complete, proceed without draft intercept
-      if (isSubmissionComplete) {
+      if (isSubmissionComplete.current) {
         return;
       }
 
@@ -118,62 +134,59 @@ export default function DocumentVaultScreen() {
         // Prevent default action
         e.preventDefault();
 
+        const discardAndExit = () => {
+          clearDraft();
+          resetRouteState();
+          navigation.dispatch(e.data.action);
+        };
+        const saveAndExit = () => {
+          if (draft) {
+            setDraft({
+              ...draft,
+              containerId,
+              documents: uploadedFiles,
+              serverLoadId: serverLoadId ?? undefined,
+              savedAt: new Date().toISOString(),
+            });
+          }
+          navigation.dispatch(e.data.action);
+        };
+
+        // Alert does nothing in a browser, which would leave the screen stuck. The
+        // browser's dialog is only OK/Cancel, so ask twice: save, else discard, else stay
+        if (Platform.OS === "web") {
+          void (async () => {
+            const save = await confirmAction({
+              title: "Unfinished Import Shipment",
+              message: "Save your progress as a draft? You can complete your document uploads from the dashboard.",
+              confirmLabel: "Save Draft & Exit",
+            });
+            if (save) return saveAndExit();
+            const discard = await confirmAction({
+              title: "Discard this shipment?",
+              message: "Your container ID and documents will be lost.",
+              confirmLabel: "Discard Draft",
+              destructive: true,
+            });
+            if (discard) discardAndExit();
+          })();
+          return;
+        }
+        // Two ways out rather than confirm/cancel, so this stays a native Alert
+        // eslint-disable-next-line no-restricted-syntax
         Alert.alert(
           "Unfinished Import Shipment",
           "Your progress will be saved as a draft. You can complete your document uploads from the dashboard.",
           [
-            {
-              text: "Discard Draft",
-              style: "destructive",
-              onPress: () => {
-                clearDraftShipment();
-                resetRouteState();
-                navigation.dispatch(e.data.action);
-              },
-            },
-            {
-              text: "Save Draft & Exit",
-              onPress: () => {
-                setDraftShipment({
-                  pickup,
-                  delivery,
-                  cargoType,
-                  weight,
-                  containerId,
-                  documents: uploadedFiles as any,
-                  market: market.code,
-                  status: "DRAFT",
-                  createdAt: new Date().toISOString(),
-                  cargo: draftShipment?.cargo, // Preserve cargo details!
-                  readyAt: draftShipment?.readyAt,
-                  deadlineAt: draftShipment?.deadlineAt,
-                  pickupLocation: draftShipment?.pickupLocation,
-                  dropoffLocation: draftShipment?.dropoffLocation,
-                });
-                navigation.dispatch(e.data.action);
-              },
-            },
+            { text: "Discard Draft", style: "destructive", onPress: discardAndExit },
+            { text: "Save Draft & Exit", onPress: saveAndExit },
           ]
         );
       }
     });
 
     return unsubscribe;
-  }, [
-    navigation,
-    containerId,
-    uploadedFiles,
-    isSubmissionComplete,
-    pickup,
-    delivery,
-    cargoType,
-    weight,
-    clearDraftShipment,
-    setDraftShipment,
-    resetRouteState,
-    draftShipment,
-    market.code,
-  ]);
+  }, [navigation, containerId, uploadedFiles, clearDraft, setDraft, resetRouteState, draft, serverLoadId]);
 
   const moveFileToPermanentStorage = async (tempUri: string, documentType: string) => {
     try {
@@ -202,13 +215,13 @@ export default function DocumentVaultScreen() {
     // Request Camera permissions
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== "granted") {
-      Alert.alert("Permission Denied", "Camera access is required to scan documents.");
+      notify("Permission Denied", "Camera access is required to scan documents.");
       return;
     }
 
     // Launch Native Camera (allowsEditing mimics crop boundaries)
     const result = await ImagePicker.launchCameraAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ["images"],
       allowsEditing: true,
       quality: 0.9,
     });
@@ -217,41 +230,29 @@ export default function DocumentVaultScreen() {
       return;
     }
 
-    const capturedUri = result.assets[0].uri;
+    // The scan is kept as captured; it's uploaded when the load is posted.
+    const permanentUri = await moveFileToPermanentStorage(result.assets[0].uri, slot);
 
-    // Start processing animation (simulates grayscale stamp enhancement)
-    setIsEnhancing(true);
-    setActiveSlot(slot);
+    const fileInfo = await FileSystem.getInfoAsync(permanentUri);
+    const sizeKb = fileInfo.exists ? `${Math.round(fileInfo.size / 1024)} KB` : "";
 
-    setTimeout(async () => {
-      const permanentUri = await moveFileToPermanentStorage(capturedUri, slot);
+    const documentName = `${slot.toUpperCase()}_SCAN_${Date.now()
+      .toString()
+      .slice(-4)}.jpg`;
 
-      // Fetch dynamic size
-      const fileInfo = await FileSystem.getInfoAsync(permanentUri);
-      const sizeBytes = fileInfo.exists ? fileInfo.size : 124000;
-      const sizeKb = `${Math.round(sizeBytes / 1024)} KB`;
-
-      const documentName = `${slot.toUpperCase()}_SCAN_${Date.now()
-        .toString()
-        .slice(-4)}.jpg`;
-
-      setUploadedFiles((prev) => ({
-        ...prev,
-        [slot]: {
-          name: documentName,
-          size: sizeKb,
-          uri: permanentUri,
-        },
-      }));
-
-      setIsEnhancing(false);
-      setActiveSlot(null);
-      Alert.alert("Scan Enhanced", "Grayscale filter applied successfully. Contrast adjusted for text readability.");
-    }, 1500);
+    setUploadedFiles((prev) => ({
+      ...prev,
+      [slot]: {
+        name: documentName,
+        size: sizeKb,
+        uri: permanentUri,
+      },
+    }));
   };
 
   const handleCardPress = (slot: SlotName) => {
-    if (uploadedFiles[slot] !== null) {
+    if (isOnServer(slot) && !uploadedFiles[slot]) return; // already on file with A2B
+    if (uploadedFiles[slot]) {
       setSelectedSlot(slot);
       setIsOptionsModalOpen(true);
     } else {
@@ -260,7 +261,7 @@ export default function DocumentVaultScreen() {
   };
 
   const handleFinalizeVerification = async () => {
-    if (!isFormValid || isSubmitting || !draftShipment?.cargo) return;
+    if (!isFormValid || isSubmitting || !draft) return;
     setIsSubmitting(true);
     try {
       // 1. Create the load as a draft (or reuse the one from a failed attempt)
@@ -268,22 +269,19 @@ export default function DocumentVaultScreen() {
       if (!loadId) {
         const { data } = await api.loads.store({
           body: newLoadBody({
-            pickup: draftShipment.pickupLocation ?? pickupLocation,
-            dropoff: draftShipment.dropoffLocation ?? dropoffLocation,
-            cargo: draftShipment.cargo,
-            offerPrice: Number(draftShipment.offerPrice ?? 0),
+            ...draft,
+            pickup: draft.pickup ?? pickupLocation,
+            dropoff: draft.dropoff ?? dropoffLocation,
             isImport: true,
             containerId: containerId.trim(),
-            readyAt: draftShipment.readyAt,
-            deadlineAt: draftShipment.deadlineAt,
           }),
         });
         loadId = data.id;
         setServerLoadId(loadId);
       }
 
-      // 2. Upload each required scan
-      for (const doc of requiredDocs) {
+      // 2. Upload each scan the API doesn't have yet
+      for (const doc of docsToUpload) {
         const file = uploadedFiles[doc.id];
         if (!file?.uri) throw new Error(`Rescan "${doc.label}" — the saved copy is no longer on this device.`);
         await uploadLoadDocument(loadId, doc.id, { uri: file.uri, name: file.name });
@@ -293,12 +291,14 @@ export default function DocumentVaultScreen() {
       await api.loads.publish({ params: { id: loadId } });
       await invalidateLoads();
 
-      setIsSubmissionComplete(true);
-      clearDraftShipment();
+      isSubmissionComplete.current = true;
+      clearDraft();
       resetRouteState();
       router.replace({ pathname: "/create-load/status", params: { state: "confirmed", trackingId: String(loadId) } });
     } catch (err) {
-      Alert.alert("Couldn't post this load", err instanceof Error ? err.message : apiErrorMessage(err));
+      // Some scans may have gone up before the failure; ask the API what's still missing.
+      void queryClient.invalidateQueries({ queryKey: requirementsKey });
+      notify("Couldn't post this load", err instanceof Error ? err.message : apiErrorMessage(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -327,67 +327,73 @@ export default function DocumentVaultScreen() {
         <View style={styles.secureBanner}>
           <Shield size={20} color={colors.primary} />
           <View style={styles.secureBannerTextContainer}>
-            <Text style={styles.secureBannerTitle}>Institutional Level Security</Text>
-            <Text style={styles.secureBannerSub}>
+            <Text variant="bodyStrong" tone="primary">Institutional Level Security</Text>
+            <Text variant="caption" tone="primary" style={styles.secureBannerSub}>
               Documents are stored privately and shared only with your driver, as a digital customs pass, once escrow is funded.
             </Text>
           </View>
         </View>
 
         {/* Input for customs reference */}
-        <View style={styles.inputSection}>
-          <Text style={styles.inputLabel}>Customs Reference / Container ID</Text>
-          <TextInput
-            style={styles.textInput}
-            value={containerId}
-            onChangeText={setContainerId}
-            placeholder="e.g. CON-GY-82195"
-            placeholderTextColor={palette.gray[400]}
-            autoCapitalize="characters"
-          />
-        </View>
+        <TextField
+          label="Customs Reference / Container ID"
+          value={containerId}
+          onChangeText={setContainerId}
+          placeholder="e.g. CON-GY-82195"
+          autoCapitalize="characters"
+        />
 
         {/* Upload slots */}
         <View style={styles.uploadCardsSection}>
-          <Text style={styles.sectionHeading}>Mandatory Compliance Documents</Text>
+          <Text variant="h3" style={styles.sectionHeading}>Mandatory Compliance Documents</Text>
 
           {requiredDocs.map((doc) => {
             const file = uploadedFiles[doc.id];
+            const onFile = !file && isOnServer(doc.id);
+            const done = !!file || onFile;
             return (
               <View key={doc.id} style={doc.id === "go_invest_concession" ? styles.goInvestContainer : undefined}>
-                <TouchableOpacity
-                  style={[styles.uploadCard, file ? styles.uploadCardCompleted : styles.uploadCardEmpty]}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={done ? `${doc.label}, uploaded` : `${doc.label}, scan document`}
+                  disabled={onFile}
+                  style={({ pressed }) => [
+                    styles.uploadCard,
+                    done ? styles.uploadCardCompleted : styles.uploadCardEmpty,
+                    pressed && { opacity: 0.85 },
+                  ]}
                   onPress={() => handleCardPress(doc.id)}
-                  activeOpacity={0.75}
                 >
-                  <View style={[styles.iconWrapper, file ? styles.iconWrapperCompleted : styles.iconWrapperEmpty]}>
+                  <View style={[styles.iconWrapper, done ? styles.iconWrapperCompleted : styles.iconWrapperEmpty]}>
                     {file?.uri ? (
                       <Image source={{ uri: file.uri }} style={styles.thumbnail} contentFit="cover" />
-                    ) : file ? (
-                      <CheckCircle size={20} color={palette.white} />
+                    ) : done ? (
+                      <CheckCircle size={20} color={colors.onPrimary} />
                     ) : (
-                      <Upload size={20} color={palette.gray[500]} />
+                      <Upload size={20} color={colors.textMuted} />
                     )}
                   </View>
                   <View style={styles.cardInfo}>
-                    <Text style={[styles.cardLabel, file ? styles.cardLabelCompleted : styles.cardLabelEmpty]}>
+                    <Text variant="bodyStrong" tone={done ? "success" : "default"}>
                       {doc.label}
                     </Text>
-                    <Text style={styles.cardMicrocopy} numberOfLines={1}>
+                    <Text variant="caption" tone="muted" numberOfLines={1}>
                       {file
-                        ? `${file.name} (${file.size})`
-                        : doc.acceptedForms
-                          ? `${doc.acceptedForms.join(" or ")} required.`
-                          : doc.issuer}
+                        ? file.size ? `${file.name} (${file.size})` : file.name
+                        : onFile
+                          ? "Already uploaded to A2B"
+                          : doc.acceptedForms
+                            ? `${doc.acceptedForms.join(" or ")} required.`
+                            : doc.issuer}
                     </Text>
                   </View>
-                  <ChevronRight size={18} color={file ? palette.emerald[500] : palette.gray[300]} />
-                </TouchableOpacity>
+                  {onFile ? null : <ChevronRight size={18} color={file ? colors.success : colors.borderStrong} />}
+                </Pressable>
 
                 {doc.id === "go_invest_concession" && (
                   <View style={styles.goInvestWarningCallout}>
-                    <Text style={styles.goInvestWarningCalloutText}>
-                      ⚠️ <Text style={styles.goInvestWarningCalloutBold}>Warning:</Text> Machinery for this sector qualifies for zero-rated customs tax. Upload your GO-Invest concession approval letter to ensure your driver is not delayed at customs checkpoints over duty disputes.
+                    <Text variant="caption" color={colors.warning}>
+                      ⚠️ <Text variant="caption" color={colors.warning} style={styles.bold}>Warning:</Text> Machinery for this sector qualifies for zero-rated customs tax. Upload your GO-Invest concession approval letter to ensure your driver is not delayed at customs checkpoints over duty disputes.
                     </Text>
                   </View>
                 )}
@@ -398,50 +404,31 @@ export default function DocumentVaultScreen() {
 
         {/* Port metadata card for context */}
         <View style={styles.metadataInfoCard}>
-          <Text style={styles.metadataTitle}>Import Cargo Context</Text>
+          <Text variant="bodyStrong" style={styles.metadataTitle}>Import Cargo Context</Text>
           <View style={styles.metadataRow}>
-            <Text style={styles.metadataLabel}>Pickup Point:</Text>
-            <Text style={styles.metadataValue}>{pickup}</Text>
+            <Text variant="caption" tone="muted">Pickup Point:</Text>
+            <Text variant="caption" style={styles.semibold}>{pickup}</Text>
           </View>
           <View style={styles.metadataRow}>
-            <Text style={styles.metadataLabel}>Cargo Description:</Text>
-            <Text style={styles.metadataValue}>
-              {cargoType === "general" ? "General cargo" : cargoType}
-            </Text>
+            <Text variant="caption" tone="muted">Cargo Description:</Text>
+            <Text variant="caption" style={styles.semibold}>{cargoLabel(cargo.type)}</Text>
           </View>
           <View style={styles.metadataRow}>
-            <Text style={styles.metadataLabel}>Expected Weight:</Text>
-            <Text style={styles.metadataValue}>{weight} kg</Text>
+            <Text variant="caption" tone="muted">Expected Weight:</Text>
+            <Text variant="caption" style={styles.semibold}>{weightLabel({ weightKg: null, cargo })}</Text>
           </View>
         </View>
       </ScrollView>
 
       {/* Footer Submission Button */}
-      <View style={[styles.footer, { paddingBottom: insets.bottom > 0 ? insets.bottom : 16 }]}>
-        <TouchableOpacity
-          style={[styles.submitButton, !isFormValid && styles.submitButtonDisabled]}
+      <View style={[styles.footer, { paddingBottom: insets.bottom > 0 ? insets.bottom : spacing.lg }]}>
+        <Button
+          title="Complete Import Verification"
           onPress={handleFinalizeVerification}
           disabled={!isFormValid || isSubmitting}
-          activeOpacity={0.8}
-        >
-          {isSubmitting ? (
-            <ActivityIndicator color={palette.white} />
-          ) : (
-            <Text style={styles.submitButtonText}>Complete Import Verification</Text>
-          )}
-        </TouchableOpacity>
+          loading={isSubmitting}
+        />
       </View>
-
-      {/* Document Scanner Enhancement Loader Overlay */}
-      <Modal transparent={true} visible={isEnhancing} animationType="fade">
-        <View style={styles.loadingOverlay}>
-          <View style={styles.loadingBox}>
-            <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={styles.loadingText}>Applying Grayscale Enhancement...</Text>
-            <Text style={styles.loadingSubtext}>Optimizing stamps & signatures contrast</Text>
-          </View>
-        </View>
-      </Modal>
 
       {/* Options Modal (View/Replace/Remove) */}
       <Modal
@@ -451,50 +438,54 @@ export default function DocumentVaultScreen() {
         onRequestClose={() => setIsOptionsModalOpen(false)}
       >
         <View style={styles.pickerOverlay}>
-          <TouchableOpacity
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close"
             style={styles.pickerBackdrop}
-            activeOpacity={1}
             onPress={() => setIsOptionsModalOpen(false)}
           />
-          <View style={[styles.pickerSheet, { paddingBottom: insets.bottom > 0 ? insets.bottom + 16 : 24 }]}>
+          <View style={[styles.pickerSheet, { paddingBottom: insets.bottom > 0 ? insets.bottom + spacing.lg : spacing["2xl"] }]}>
             <View style={styles.pickerHeader}>
-              <Text style={styles.pickerTitle}>{getSlotLabel(selectedSlot)}</Text>
-              <TouchableOpacity onPress={() => setIsOptionsModalOpen(false)}>
-                <X size={22} color={palette.gray[900]} />
-              </TouchableOpacity>
+              <Text variant="h3" style={styles.pickerTitle}>{getSlotLabel(selectedSlot)}</Text>
+              <IconButton
+                icon={X}
+                variant="plain"
+                accessibilityLabel="Close"
+                onPress={() => setIsOptionsModalOpen(false)}
+              />
             </View>
 
             <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.modalActionButton}
+              <Button
+                title="View Document Scan"
+                variant="secondary"
+                size="md"
                 onPress={() => {
                   setIsOptionsModalOpen(false);
                   setIsViewModalOpen(true);
                 }}
-              >
-                <Text style={styles.modalActionText}>View Document Scan</Text>
-              </TouchableOpacity>
+              />
 
-              <TouchableOpacity
-                style={styles.modalActionButton}
+              <Button
+                title="Replace / Retake Scan"
+                variant="secondary"
+                size="md"
                 onPress={() => {
                   setIsOptionsModalOpen(false);
                   handleScanDocument(selectedSlot!);
                 }}
-              >
-                <Text style={styles.modalActionText}>Replace / Retake Scan</Text>
-              </TouchableOpacity>
+              />
 
-              <TouchableOpacity
-                style={[styles.modalActionButton, styles.modalActionDelete]}
+              <Button
+                title="Remove Document"
+                variant="danger"
+                size="md"
                 onPress={() => {
                   setUploadedFiles((prev) => ({ ...prev, [selectedSlot!]: null }));
                   setIsOptionsModalOpen(false);
                   setSelectedSlot(null);
                 }}
-              >
-                <Text style={styles.modalActionDeleteText}>Remove Document</Text>
-              </TouchableOpacity>
+              />
             </View>
           </View>
         </View>
@@ -510,14 +501,16 @@ export default function DocumentVaultScreen() {
         <View style={[styles.viewerContainer, { paddingTop: insets.top }]}>
           {/* Header */}
           <View style={styles.viewerHeader}>
-            <TouchableOpacity onPress={() => setIsViewModalOpen(false)} style={styles.viewerClose}>
-              <ArrowLeft color={palette.white} size={24} />
-            </TouchableOpacity>
-            <Text style={styles.viewerTitle}>Document Preview</Text>
-            <View style={{ width: 40 }} />
+            <IconButton
+              icon={ArrowLeft}
+              accessibilityLabel="Go back"
+              onPress={() => setIsViewModalOpen(false)}
+            />
+            <Text variant="h3" tone="inverse">Document Preview</Text>
+            <View style={styles.viewerHeaderSpacer} />
           </View>
 
-          {/* Image Canvas with Grayscale Effect */}
+          {/* The scan as captured */}
           <View style={styles.viewerContent}>
             {selectedSlot && uploadedFiles[selectedSlot]?.uri ? (
               <View style={styles.scannedImageContainer}>
@@ -526,32 +519,30 @@ export default function DocumentVaultScreen() {
                   style={styles.viewerImage}
                   contentFit="contain"
                 />
-                <View style={styles.grayscaleBadge}>
-                  <Text style={styles.grayscaleBadgeText}>Grayscale Filter Applied (Contrast Enhanced)</Text>
-                </View>
               </View>
             ) : (
-              <Text style={{ color: palette.white }}>No image available</Text>
+              <Text tone="inverse">No image available</Text>
             )}
           </View>
 
           {/* Footer Actions (Retake / Close) */}
-          <View style={[styles.viewerFooter, { paddingBottom: insets.bottom > 0 ? insets.bottom : 20 }]}>
-            <TouchableOpacity
-              style={styles.viewerRetakeButton}
+          <View style={[styles.viewerFooter, { paddingBottom: insets.bottom > 0 ? insets.bottom : spacing.xl }]}>
+            <Button
+              title="Retake Scan"
+              variant="secondary"
+              size="md"
+              style={[styles.viewerButton, styles.viewerRetakeButton]}
               onPress={() => {
                 setIsViewModalOpen(false);
                 handleScanDocument(selectedSlot!);
               }}
-            >
-              <Text style={styles.viewerRetakeText}>Retake Scan</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.viewerCloseButton}
+            />
+            <Button
+              title="Close"
+              size="md"
+              style={styles.viewerButton}
               onPress={() => setIsViewModalOpen(false)}
-            >
-              <Text style={styles.viewerCloseText}>Close</Text>
-            </TouchableOpacity>
+            />
           </View>
         </View>
       </Modal>
@@ -564,179 +555,106 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 20,
-    gap: 20,
-    paddingBottom: 120,
+    padding: layout.gutter,
+    gap: spacing.xl,
   },
   secureBanner: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: palette.forest[50],
+    backgroundColor: colors.primaryMuted,
     borderWidth: 1,
-    borderColor: palette.emerald[200],
-    borderRadius: 12,
-    padding: 16,
-    gap: 12,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: spacing.lg,
+    gap: spacing.md,
   },
   secureBannerTextContainer: {
     flex: 1,
   },
-  secureBannerTitle: {
-    fontSize: 14,
-    fontWeight: "bold",
-    color: colors.primary,
-  },
   secureBannerSub: {
-    fontSize: 11,
-    color: colors.primary,
     opacity: 0.8,
-    lineHeight: 16,
-    marginTop: 2,
-  },
-  inputSection: {
-    gap: 8,
-  },
-  inputLabel: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: palette.gray[700],
-    marginLeft: 2,
-  },
-  textInput: {
-    backgroundColor: palette.white,
-    borderWidth: 1.5,
-    borderColor: palette.gray[200],
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    height: 52,
-    fontSize: 15,
-    color: palette.gray[900],
+    marginTop: spacing.xxs,
   },
   uploadCardsSection: {
-    gap: 12,
+    gap: spacing.md,
   },
   sectionHeading: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: palette.gray[900],
-    marginBottom: 4,
+    marginBottom: spacing.xs,
   },
   uploadCard: {
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: 14,
-    padding: 16,
-    gap: 16,
+    minHeight: layout.touchMin,
+    borderRadius: radius.md,
+    padding: spacing.lg,
+    gap: spacing.lg,
     borderWidth: 2,
   },
   uploadCardEmpty: {
     borderStyle: "dashed",
-    backgroundColor: palette.white,
-    borderColor: palette.gray[300],
+    backgroundColor: colors.surface,
+    borderColor: colors.borderStrong,
   },
   uploadCardCompleted: {
     borderStyle: "solid",
-    backgroundColor: "rgba(16, 185, 129, 0.04)",
-    borderColor: palette.emerald[500],
+    backgroundColor: colors.successMuted,
+    borderColor: colors.success,
   },
   iconWrapper: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: radius.pill,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
   },
   iconWrapperEmpty: {
-    backgroundColor: palette.gray[100],
+    backgroundColor: colors.surfaceSunken,
   },
   iconWrapperCompleted: {
-    backgroundColor: palette.emerald[500],
+    backgroundColor: colors.success,
   },
   thumbnail: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: radius.pill,
   },
   cardInfo: {
     flex: 1,
-    gap: 4,
-  },
-  cardLabel: {
-    fontSize: 15,
-    fontWeight: "bold",
-  },
-  cardLabelEmpty: {
-    color: palette.gray[800],
-  },
-  cardLabelCompleted: {
-    color: palette.emerald[500],
-  },
-  cardMicrocopy: {
-    fontSize: 12,
-    color: palette.gray[500],
-    lineHeight: 16,
+    gap: spacing.xs,
   },
   metadataInfoCard: {
-    backgroundColor: palette.white,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: palette.gray[200],
-    borderRadius: 12,
-    padding: 16,
-    gap: 10,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: spacing.lg,
+    gap: spacing.sm,
   },
   metadataTitle: {
-    fontSize: 14,
-    fontWeight: "bold",
-    color: palette.gray[900],
     borderBottomWidth: 1,
-    borderBottomColor: palette.gray[100],
-    paddingBottom: 8,
+    borderBottomColor: colors.surfaceSunken,
+    paddingBottom: spacing.sm,
   },
   metadataRow: {
     flexDirection: "row",
     justifyContent: "space-between",
   },
-  metadataLabel: {
-    fontSize: 12,
-    color: palette.gray[500],
+  semibold: {
+    fontFamily: fontFamily.semibold,
   },
-  metadataValue: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: palette.gray[900],
+  bold: {
+    fontFamily: fontFamily.bold,
   },
   footer: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
-    padding: 16,
-    backgroundColor: palette.white,
+    padding: spacing.lg,
+    backgroundColor: colors.surface,
     borderTopWidth: 1,
-    borderTopColor: palette.gray[200],
-    paddingBottom: Platform.OS === "ios" ? 34 : 20,
-  },
-  submitButton: {
-    height: 52,
-    backgroundColor: colors.primary,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: palette.black,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  submitButtonDisabled: {
-    backgroundColor: palette.gray[400],
-    opacity: 0.65,
-  },
-  submitButtonText: {
-    color: palette.white,
-    fontSize: 16,
-    fontWeight: "bold",
+    borderTopColor: colors.border,
   },
   pickerOverlay: {
     flex: 1,
@@ -744,82 +662,29 @@ const styles = StyleSheet.create({
   },
   pickerBackdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0, 0, 0, 0.4)",
+    backgroundColor: colors.overlay,
   },
   pickerSheet: {
-    backgroundColor: palette.white,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 24,
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.md,
+    borderTopRightRadius: radius.md,
+    padding: spacing["2xl"],
+    ...elevation.md,
   },
   pickerHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 20,
+    marginBottom: spacing.xl,
     borderBottomWidth: 1,
-    borderBottomColor: palette.gray[100],
-    paddingBottom: 12,
+    borderBottomColor: colors.surfaceSunken,
+    paddingBottom: spacing.md,
   },
   pickerTitle: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: palette.gray[900],
+    flex: 1,
   },
   modalActions: {
-    gap: 12,
-  },
-  modalActionButton: {
-    height: 50,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: palette.gray[200],
-    backgroundColor: palette.white,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  modalActionText: {
-    fontSize: 15,
-    fontWeight: "bold",
-    color: palette.gray[800],
-  },
-  modalActionDelete: {
-    borderColor: palette.red[100],
-    backgroundColor: palette.red[50],
-  },
-  modalActionDeleteText: {
-    fontSize: 15,
-    fontWeight: "bold",
-    color: palette.red[500],
-  },
-  loadingOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  loadingBox: {
-    backgroundColor: palette.white,
-    borderRadius: 16,
-    padding: 24,
-    alignItems: "center",
-    shadowColor: palette.black,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
-    gap: 8,
-  },
-  loadingText: {
-    fontSize: 14,
-    fontWeight: "bold",
-    color: palette.gray[900],
-    marginTop: 8,
-  },
-  loadingSubtext: {
-    fontSize: 12,
-    color: palette.gray[500],
-    textAlign: "center",
+    gap: spacing.md,
   },
   viewerContainer: {
     flex: 1,
@@ -829,24 +694,19 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: palette.gray[800],
   },
-  viewerClose: {
-    padding: 8,
-  },
-  viewerTitle: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: palette.white,
+  viewerHeaderSpacer: {
+    width: 40,
   },
   viewerContent: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    padding: 20,
+    padding: layout.gutter,
   },
   scannedImageContainer: {
     width: "100%",
@@ -857,75 +717,28 @@ const styles = StyleSheet.create({
   viewerImage: {
     width: "100%",
     height: "85%",
-    borderRadius: 8,
-  },
-  grayscaleBadge: {
-    position: "absolute",
-    bottom: 24,
-    backgroundColor: "rgba(16, 185, 129, 0.9)",
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    shadowColor: palette.black,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  grayscaleBadgeText: {
-    fontSize: 12,
-    fontWeight: "bold",
-    color: palette.white,
+    borderRadius: radius.sm,
   },
   viewerFooter: {
     flexDirection: "row",
-    padding: 20,
-    gap: 12,
+    padding: layout.gutter,
+    gap: spacing.md,
     backgroundColor: palette.gray[900],
   },
+  viewerButton: {
+    flex: 1,
+  },
   viewerRetakeButton: {
-    flex: 1,
-    height: 48,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: palette.white,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  viewerRetakeText: {
-    color: palette.white,
-    fontSize: 14,
-    fontWeight: "bold",
-  },
-  viewerCloseButton: {
-    flex: 1,
-    height: 48,
-    backgroundColor: colors.primary,
-    borderRadius: 10,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  viewerCloseText: {
-    color: palette.white,
-    fontSize: 14,
-    fontWeight: "bold",
+    backgroundColor: colors.surface,
   },
   goInvestContainer: {
-    gap: 8,
+    gap: spacing.sm,
   },
   goInvestWarningCallout: {
-    backgroundColor: palette.amber[100],
-    borderRadius: 12,
-    padding: 12,
+    backgroundColor: colors.warningMuted,
+    borderRadius: radius.md,
+    padding: spacing.md,
     borderWidth: 1,
-    borderColor: palette.amber[300],
-  },
-  goInvestWarningCalloutText: {
-    fontSize: 12,
-    color: palette.amber[600],
-    lineHeight: 18,
-  },
-  goInvestWarningCalloutBold: {
-    fontWeight: "bold",
+    borderColor: colors.border,
   },
 });
