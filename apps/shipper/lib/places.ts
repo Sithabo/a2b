@@ -45,7 +45,12 @@ export async function placeAtPoint(latitude: number, longitude: number): Promise
   return {
     id: place.id,
     name: place.name,
-    address: place.address && place.address !== place.name ? `${place.name}, ${place.address}` : place.name,
+    // Google's full address usually starts with the name already ("28 Water St, 28 Water St, …" otherwise)
+    address: !place.address
+      ? place.name
+      : place.address.startsWith(place.name)
+        ? place.address
+        : `${place.name}, ${place.address}`,
     latitude: place.latitude!,
     longitude: place.longitude!,
     isPort: place.isPort,

@@ -3,19 +3,15 @@ import {
   View,
   StyleSheet,
   Modal,
-  Dimensions,
   ScrollView,
   Platform,
   BackHandler,
 } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  Anchor,
-  ChevronRight,
-  ShieldAlert,
-} from "lucide-react-native";
+import { Anchor, ChevronRight } from "lucide-react-native";
 import type { LocationData } from "@a2b/core";
+import { useMarket } from "@/store/useMarket";
 import { useShipmentStore } from "@/store/useShipmentStore";
 import { LocationSearchModal } from "@/components/LocationSearchModal";
 import { MapPinPicker } from "@/components/MapPinPicker";
@@ -34,6 +30,7 @@ import {
 
 export default function RouteSelectionScreen() {
   const router = useRouter();
+  const market = useMarket();
   const insets = useSafeAreaInsets();
 
   const pickupLocation = useShipmentStore((state) => state.pickupLocation);
@@ -49,7 +46,9 @@ export default function RouteSelectionScreen() {
   const [pickerVisible, setPickerVisible] = useState(false);
   const afterPickerDismiss = useRef<(() => void) | null>(null);
   const [searchDismissed, setSearchDismissed] = useState(true);
-  const [showPortVerification, setShowPortVerification] = useState(false);
+  const [showCustomsPrompt, setShowCustomsPrompt] = useState(false);
+
+  const changePickupAfterDismiss = useRef(false);
 
   // Sync wizard steps on load
   useEffect(() => {
@@ -86,7 +85,7 @@ export default function RouteSelectionScreen() {
   const handleConfirmLocation = (location: LocationData) => {
     if (picker?.type === "pickup") {
       setPickupLocation(location);
-      if (location.isPort) setShowPortVerification(true);
+      if (location.isPort) setShowCustomsPrompt(true);
     } else if (picker?.type === "dropoff") {
       setDropoffLocation(location);
     }
@@ -144,7 +143,7 @@ export default function RouteSelectionScreen() {
             const temp = pickupLocation;
             setPickupLocation(dropoffLocation);
             setDropoffLocation(temp);
-            if (dropoffLocation?.isPort) setShowPortVerification(true);
+            if (dropoffLocation?.isPort) setShowCustomsPrompt(true);
           }}
         />
       </ScrollView>
@@ -190,44 +189,51 @@ export default function RouteSelectionScreen() {
         />
       )}
 
-      {/* Focused Interstitial Port Pickup Verification Modal */}
+      {/* Customs requirements for the selected market */}
       <Modal
         animationType="fade"
         transparent={true}
-        visible={showPortVerification}
-        onRequestClose={() => setShowPortVerification(false)}
+        visible={showCustomsPrompt}
+        onRequestClose={() => setShowCustomsPrompt(false)}
+        onDismiss={() => {
+          if (changePickupAfterDismiss.current) {
+            changePickupAfterDismiss.current = false;
+            openSearch("pickup");
+          }
+        }}
       >
-        <View style={styles.verificationOverlay}>
-          <View style={styles.verificationBackdrop} />
+        <View style={[styles.customsOverlay, { paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + spacing.lg }]}>
+          <View style={styles.customsBackdrop} />
           
-          <View style={styles.verificationContainer}>
+          <ScrollView style={styles.customsContainer} contentContainerStyle={styles.modalContent} accessibilityViewIsModal>
             <View style={styles.modalHeaderIconBg}>
               <Anchor size={30} color={colors.accent} />
             </View>
             
-            <Text variant="h2" align="center">⚓ Port Pickup Verified</Text>
-            
+            <Text variant="h2" align="center">Pickup is in a customs zone</Text>
             <Text variant="bodySm" tone="secondary" align="center">
-              This shipment originates from a customs-controlled zone. A2B will require valid clearing documentation (Form C21/Bill of Lading) on Step 2 to bypass port gates seamlessly.
+              This is an import load. You’ll upload customs documents in step 5 before posting.
             </Text>
-            
-            <View style={styles.warningBox}>
-              <ShieldAlert size={18} color={colors.warning} />
-              <Text variant="caption" color={colors.warning} style={styles.warningBoxText}>
-                Failure to provide valid paperwork halts driver clearance at port checkpoints.
-              </Text>
+            <View style={styles.documentList}>
+              <Text variant="bodyStrong">Required in {market.name}</Text>
+              <Text variant="caption" tone="muted">Customs authority: {market.customsAuthority}</Text>
+              {market.documents.filter((doc) => doc.rule.kind === "always").map((doc) => (
+                <Text key={doc.id} variant="bodySm">{doc.label}</Text>
+              ))}
+              <Text variant="caption" tone="muted">Additional documents may be required for your cargo.</Text>
             </View>
-
+            <Button title="Continue" onPress={() => setShowCustomsPrompt(false)} fullWidth />
             <Button
-              title="Proceed to Cargo Details"
-              onPress={() => {
-                setShowPortVerification(false);
-                // Prompt user to complete flow
-              }}
+              title="Change pickup"
+              variant="ghost"
               fullWidth
-              style={styles.modalCTAButton}
+              onPress={() => {
+                setShowCustomsPrompt(false);
+                if (Platform.OS === "ios") changePickupAfterDismiss.current = true;
+                else openSearch("pickup");
+              }}
             />
-          </View>
+          </ScrollView>
         </View>
       </Modal>
     </View>
@@ -252,22 +258,21 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  verificationOverlay: {
+  customsOverlay: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
   },
-  verificationBackdrop: {
+  customsBackdrop: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: colors.overlay,
   },
-  verificationContainer: {
-    width: Dimensions.get("window").width * 0.88,
+  customsContainer: {
+    width: "88%",
+    flexGrow: 0,
+    maxHeight: "100%",
     backgroundColor: colors.surface,
     borderRadius: radius.md,
-    padding: spacing["2xl"],
-    alignItems: "center",
-    gap: spacing.lg,
     ...elevation.md,
     borderWidth: 1,
     borderColor: colors.border,
@@ -282,21 +287,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  warningBox: {
-    flexDirection: "row",
+  modalContent: {
+    padding: spacing["2xl"],
     alignItems: "center",
-    backgroundColor: colors.warningMuted,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    padding: spacing.md,
-    gap: spacing.sm,
-    width: "100%",
+    gap: spacing.lg,
   },
-  warningBoxText: {
-    flex: 1,
-  },
-  modalCTAButton: {
-    marginTop: spacing.sm,
-  },
+  documentList: { width: "100%", gap: spacing.sm },
 });

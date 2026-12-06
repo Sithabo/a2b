@@ -251,7 +251,7 @@ export default function CargoDetailsScreen() {
               : step === 1
                 ? "Next: Price"
                 : isImportFlow
-                  ? "Next: Document vault"
+                  ? "Next: Documents"
                   : "Review load"
           }
           onPress={next}
