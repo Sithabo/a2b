@@ -54,9 +54,12 @@ test.group('Admin / loads and users', (group) => {
         `search "${q}"`
       )
     }
-    ;(await client.get('/api/v1/admin/loads').qs({ status: 'NOPE' }).loginAs(admin)).assertStatus(
-      422
-    )
+    // A status that doesn't exist (cast past the typed client on purpose)
+    const invalid = await client
+      .get('/api/v1/admin/loads')
+      .qs({ status: 'NOPE' as never })
+      .loginAs(admin)
+    invalid.assertStatus(422)
   })
 
   test('a load in full: addresses, parties, escrow history, payments, timeline, proof of delivery', async ({
