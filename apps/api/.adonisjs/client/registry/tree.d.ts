@@ -81,4 +81,14 @@ export interface ApiDefinition {
     document: typeof routes['admin_drivers.document']
     review: typeof routes['admin_drivers.review']
   }
+  adminLoads: {
+    index: typeof routes['admin_loads.index']
+    show: typeof routes['admin_loads.show']
+    document: typeof routes['admin_loads.document']
+    deliveryPhoto: typeof routes['admin_loads.delivery_photo']
+  }
+  adminUsers: {
+    index: typeof routes['admin_users.index']
+    show: typeof routes['admin_users.show']
+  }
 }

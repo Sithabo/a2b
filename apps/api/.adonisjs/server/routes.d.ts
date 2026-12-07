@@ -61,6 +61,12 @@ export type ScannedRoutes = {
     'admin_drivers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin_drivers.document': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'documentId': ParamValue} }
     'admin_drivers.review': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin_loads.index': { paramsTuple?: []; params?: {} }
+    'admin_loads.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin_loads.document': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'documentId': ParamValue} }
+    'admin_loads.delivery_photo': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin_users.index': { paramsTuple?: []; params?: {} }
+    'admin_users.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   GET: {
     'me.show': { paramsTuple?: []; params?: {} }
@@ -85,6 +91,12 @@ export type ScannedRoutes = {
     'admin_drivers.index': { paramsTuple?: []; params?: {} }
     'admin_drivers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin_drivers.document': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'documentId': ParamValue} }
+    'admin_loads.index': { paramsTuple?: []; params?: {} }
+    'admin_loads.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin_loads.document': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'documentId': ParamValue} }
+    'admin_loads.delivery_photo': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin_users.index': { paramsTuple?: []; params?: {} }
+    'admin_users.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   HEAD: {
     'me.show': { paramsTuple?: []; params?: {} }
@@ -109,6 +121,12 @@ export type ScannedRoutes = {
     'admin_drivers.index': { paramsTuple?: []; params?: {} }
     'admin_drivers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin_drivers.document': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'documentId': ParamValue} }
+    'admin_loads.index': { paramsTuple?: []; params?: {} }
+    'admin_loads.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin_loads.document': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'documentId': ParamValue} }
+    'admin_loads.delivery_photo': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin_users.index': { paramsTuple?: []; params?: {} }
+    'admin_users.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   POST: {
     'payment_webhooks': { paramsTuple?: []; params?: {} }

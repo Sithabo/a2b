@@ -348,6 +348,42 @@ const routes = {
     tokens: [{"old":"/api/v1/admin/drivers/:id/review","type":0,"val":"api","end":""},{"old":"/api/v1/admin/drivers/:id/review","type":0,"val":"v1","end":""},{"old":"/api/v1/admin/drivers/:id/review","type":0,"val":"admin","end":""},{"old":"/api/v1/admin/drivers/:id/review","type":0,"val":"drivers","end":""},{"old":"/api/v1/admin/drivers/:id/review","type":1,"val":"id","end":""},{"old":"/api/v1/admin/drivers/:id/review","type":0,"val":"review","end":""}],
     types: placeholder as Registry['admin_drivers.review']['types'],
   },
+  'admin_loads.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/admin/loads',
+    tokens: [{"old":"/api/v1/admin/loads","type":0,"val":"api","end":""},{"old":"/api/v1/admin/loads","type":0,"val":"v1","end":""},{"old":"/api/v1/admin/loads","type":0,"val":"admin","end":""},{"old":"/api/v1/admin/loads","type":0,"val":"loads","end":""}],
+    types: placeholder as Registry['admin_loads.index']['types'],
+  },
+  'admin_loads.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/admin/loads/:id',
+    tokens: [{"old":"/api/v1/admin/loads/:id","type":0,"val":"api","end":""},{"old":"/api/v1/admin/loads/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/admin/loads/:id","type":0,"val":"admin","end":""},{"old":"/api/v1/admin/loads/:id","type":0,"val":"loads","end":""},{"old":"/api/v1/admin/loads/:id","type":1,"val":"id","end":""}],
+    types: placeholder as Registry['admin_loads.show']['types'],
+  },
+  'admin_loads.document': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/admin/loads/:id/documents/:documentId',
+    tokens: [{"old":"/api/v1/admin/loads/:id/documents/:documentId","type":0,"val":"api","end":""},{"old":"/api/v1/admin/loads/:id/documents/:documentId","type":0,"val":"v1","end":""},{"old":"/api/v1/admin/loads/:id/documents/:documentId","type":0,"val":"admin","end":""},{"old":"/api/v1/admin/loads/:id/documents/:documentId","type":0,"val":"loads","end":""},{"old":"/api/v1/admin/loads/:id/documents/:documentId","type":1,"val":"id","end":""},{"old":"/api/v1/admin/loads/:id/documents/:documentId","type":0,"val":"documents","end":""},{"old":"/api/v1/admin/loads/:id/documents/:documentId","type":1,"val":"documentId","end":""}],
+    types: placeholder as Registry['admin_loads.document']['types'],
+  },
+  'admin_loads.delivery_photo': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/admin/loads/:id/delivery-photo',
+    tokens: [{"old":"/api/v1/admin/loads/:id/delivery-photo","type":0,"val":"api","end":""},{"old":"/api/v1/admin/loads/:id/delivery-photo","type":0,"val":"v1","end":""},{"old":"/api/v1/admin/loads/:id/delivery-photo","type":0,"val":"admin","end":""},{"old":"/api/v1/admin/loads/:id/delivery-photo","type":0,"val":"loads","end":""},{"old":"/api/v1/admin/loads/:id/delivery-photo","type":1,"val":"id","end":""},{"old":"/api/v1/admin/loads/:id/delivery-photo","type":0,"val":"delivery-photo","end":""}],
+    types: placeholder as Registry['admin_loads.delivery_photo']['types'],
+  },
+  'admin_users.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/admin/users',
+    tokens: [{"old":"/api/v1/admin/users","type":0,"val":"api","end":""},{"old":"/api/v1/admin/users","type":0,"val":"v1","end":""},{"old":"/api/v1/admin/users","type":0,"val":"admin","end":""},{"old":"/api/v1/admin/users","type":0,"val":"users","end":""}],
+    types: placeholder as Registry['admin_users.index']['types'],
+  },
+  'admin_users.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/admin/users/:id',
+    tokens: [{"old":"/api/v1/admin/users/:id","type":0,"val":"api","end":""},{"old":"/api/v1/admin/users/:id","type":0,"val":"v1","end":""},{"old":"/api/v1/admin/users/:id","type":0,"val":"admin","end":""},{"old":"/api/v1/admin/users/:id","type":0,"val":"users","end":""},{"old":"/api/v1/admin/users/:id","type":1,"val":"id","end":""}],
+    types: placeholder as Registry['admin_users.show']['types'],
+  },
 } as const satisfies Record<string, AdonisEndpoint>
 
 export { routes }

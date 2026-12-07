@@ -5,6 +5,8 @@
 
 export const controllers = {
   AdminDrivers: () => import('#controllers/admin_drivers_controller'),
+  AdminLoads: () => import('#controllers/admin_loads_controller'),
+  AdminUsers: () => import('#controllers/admin_users_controller'),
   Auth: () => import('#controllers/auth_controller'),
   Avatars: () => import('#controllers/avatars_controller'),
   DriverDocuments: () => import('#controllers/driver_documents_controller'),
