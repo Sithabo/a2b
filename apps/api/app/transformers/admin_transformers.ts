@@ -3,6 +3,7 @@ import type User from '#models/user'
 import type PaymentTransaction from '#models/payment_transaction'
 import { BaseTransformer } from '@adonisjs/core/transformers'
 import { avatarPathOf } from '#services/avatar_service'
+import LoadDocumentTransformer from '#transformers/load_document_transformer'
 
 /** A shipper, driver or fleet owner as staff see them in lists: who, and how to reach them. */
 export class AdminPartyTransformer extends BaseTransformer<User> {
@@ -40,6 +41,16 @@ export class AdminLoadRowTransformer extends BaseTransformer<Load> {
       shipper: shipper ? AdminPartyTransformer.transform(shipper) : null,
       driver: driver ? AdminPartyTransformer.transform(driver) : null,
       escrowStatus: escrow?.status ?? null,
+    }
+  }
+}
+
+/** An import waiting in the customs review queue: the load row and the documents to check. */
+export class AdminCustomsQueueTransformer extends BaseTransformer<Load> {
+  toObject() {
+    return {
+      load: AdminLoadRowTransformer.transform(this.resource),
+      documents: LoadDocumentTransformer.transform(this.resource.documents),
     }
   }
 }

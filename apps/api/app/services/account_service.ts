@@ -11,7 +11,7 @@ import { lockLoad, transition } from '#services/load_lifecycle'
 /** A carrier is attached or money is moving: the account must wait until these finish. */
 const ACTIVE_STATUSES: LoadStatus[] = ['MATCHED', 'SECURED', 'IN_TRANSIT', 'DELIVERED']
 /** Nothing has happened yet: deleting the account simply cancels these. */
-const UNSTARTED_STATUSES: LoadStatus[] = ['DRAFT', 'OPEN']
+const UNSTARTED_STATUSES: LoadStatus[] = ['DRAFT', 'IN_REVIEW', 'OPEN']
 
 /** Postgres foreign_key_violation: some table still points at the user. */
 const FOREIGN_KEY_VIOLATION = '23503'

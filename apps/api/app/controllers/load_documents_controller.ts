@@ -57,6 +57,11 @@ export default class LoadDocumentsController {
         mimeType: `${file.type}/${file.subtype}`,
         sizeBytes: file.size,
         uploadedBy: user.id,
+        // A replacement file needs a fresh staff review
+        reviewStatus: 'PENDING',
+        reviewNote: null,
+        reviewedBy: null,
+        reviewedAt: null,
       }
     )
     response.status(201)

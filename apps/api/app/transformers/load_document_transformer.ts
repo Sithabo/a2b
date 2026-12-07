@@ -10,6 +10,10 @@ export default class LoadDocumentTransformer extends BaseTransformer<LoadDocumen
       'mimeType',
       'sizeBytes',
       'createdAt',
+      // Staff customs review: PENDING until checked; a rejection carries the reason
+      'reviewStatus',
+      'reviewNote',
+      'reviewedAt',
     ])
   }
 }

@@ -220,3 +220,10 @@ export function documentsFor(catalog: DocumentRequirement[], cargo: Pick<CargoDe
   }
   return { required, conditional };
 }
+
+/** Staff review of an uploaded customs document. */
+export const DOCUMENT_REVIEW_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'] as const;
+export type DocumentReviewStatus = (typeof DOCUMENT_REVIEW_STATUSES)[number];
+/** What staff may decide on a document. */
+export const DOCUMENT_REVIEW_DECISIONS = ['APPROVED', 'REJECTED'] as const;
+export type DocumentReviewDecision = (typeof DOCUMENT_REVIEW_DECISIONS)[number];

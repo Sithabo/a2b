@@ -44,6 +44,9 @@ export default {
         offer_price: money,
       },
     },
+    load_documents: {
+      columns: { review_status: t('DocumentReviewStatus', 'DocumentReviewStatus') },
+    },
     load_events: {
       columns: {
         from_status: t('LoadStatus | null', 'LoadStatus'),
