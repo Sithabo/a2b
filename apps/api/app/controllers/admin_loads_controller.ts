@@ -12,11 +12,13 @@ import LoadEventTransformer from '#transformers/load_event_transformer'
 import LoadDocumentTransformer from '#transformers/load_document_transformer'
 import FleetTransformer from '#transformers/fleet_transformer'
 import {
+  AdminCustomsQueueTransformer,
   AdminLoadRowTransformer,
   AdminPartyTransformer,
   AdminPaymentTransformer,
 } from '#transformers/admin_transformers'
-import { adminLoadsValidator } from '#validators/admin'
+import { adminDocumentReviewValidator, adminLoadsValidator } from '#validators/admin'
+import { reviewLoadDocument, reviewQueue } from '#services/customs_review_service'
 
 const PAGE_SIZE = 25
 
@@ -139,5 +141,30 @@ export default class AdminLoadsController {
     response.header('Content-Type', delivery.photoMimeType)
     response.header('Cache-Control', 'private, no-store')
     return response.stream(await drive.use().getStream(delivery.photoKey))
+  }
+
+  /** Imports waiting for a customs document review, the longest-waiting first. */
+  async reviewQueue({ serialize }: HttpContext) {
+    const loads = await reviewQueue()
+    return serialize(AdminCustomsQueueTransformer.transform(loads))
+  }
+
+  /**
+   * Approve or reject one customs document. Once every document has a decision
+   * the load goes on the board, or back to the shipper with the reasons.
+   */
+  async reviewDocument({ auth, params, request, serialize }: HttpContext) {
+    const { decision, note } = await request.validateUsing(adminDocumentReviewValidator)
+    const { load, document } = await reviewLoadDocument(
+      Number(params.id),
+      Number(params.documentId),
+      decision,
+      note,
+      auth.getUserOrFail()
+    )
+    return serialize({
+      loadStatus: load.status,
+      document: LoadDocumentTransformer.transform(document),
+    })
   }
 }

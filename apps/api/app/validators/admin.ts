@@ -1,5 +1,5 @@
 import vine from '@vinejs/vine'
-import { LOAD_STATUSES, MARKET_CODES, USER_ROLES } from '@a2b/core'
+import { DOCUMENT_REVIEW_DECISIONS, LOAD_STATUSES, MARKET_CODES, USER_ROLES } from '@a2b/core'
 
 /** Staff search over every load, both markets. */
 export const adminLoadsValidator = vine.create({
@@ -17,4 +17,10 @@ export const adminUsersValidator = vine.create({
   role: vine.enum(USER_ROLES).optional(),
   market: vine.enum(MARKET_CODES).optional(),
   page: vine.number().withoutDecimals().min(1).optional(),
+})
+
+/** Staff decision on one customs document; a rejection needs the reason for the shipper. */
+export const adminDocumentReviewValidator = vine.create({
+  decision: vine.enum(DOCUMENT_REVIEW_DECISIONS),
+  note: vine.string().trim().maxLength(500).optional(),
 })

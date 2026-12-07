@@ -2,10 +2,14 @@
  * Load lifecycle shared by every A2B app.
  *
  * DRAFT → OPEN → MATCHED → SECURED → IN_TRANSIT → DELIVERED → COMPLETED
- *                                  ↘ CANCELLED (from any pre-transit state)
+ *   ↘ IN_REVIEW ↗                  ↘ CANCELLED (from any pre-transit state)
+ *
+ * Import loads go DRAFT → IN_REVIEW when submitted; staff approving every
+ * required customs document puts them OPEN, a rejection sends them back to DRAFT.
  */
 export const LOAD_STATUSES = [
   'DRAFT', // created, not yet on the load board (e.g. customs documents still missing)
+  'IN_REVIEW', // import submitted; staff are checking its customs documents
   'OPEN', // on the load board, waiting for a carrier
   'MATCHED', // carrier accepted; shipper must fund escrow (amber state)
   'SECURED', // escrow funded; contact details and pickup navigation unlocked
@@ -25,7 +29,10 @@ export type StatusActor = (typeof STATUS_ACTORS)[number];
 export type StatusTone = 'neutral' | 'brand' | 'success' | 'warning' | 'danger' | 'info';
 
 const TRANSITIONS: Record<LoadStatus, Partial<Record<LoadStatus, readonly StatusActor[]>>> = {
-  DRAFT: { OPEN: ['shipper'], CANCELLED: ['shipper'] },
+  // Domestic loads go straight on the board; imports wait for a customs review
+  DRAFT: { OPEN: ['shipper'], IN_REVIEW: ['shipper'], CANCELLED: ['shipper'] },
+  // `system` = staff reviewing the customs documents (approved → OPEN, rejected → DRAFT)
+  IN_REVIEW: { OPEN: ['system'], DRAFT: ['system'], CANCELLED: ['shipper'] },
   OPEN: { MATCHED: ['driver', 'fleet_owner'], CANCELLED: ['shipper'] },
   MATCHED: {
     SECURED: ['system'], // escrow deposit confirmed by the payment provider
@@ -64,6 +71,7 @@ export interface StatusMeta {
 
 export const statusMeta: Record<LoadStatus, StatusMeta> = {
   DRAFT: { label: 'Draft', tone: 'neutral', group: 'draft', progress: 0 },
+  IN_REVIEW: { label: 'Documents in review', tone: 'info', group: 'pending', progress: 0.05 },
   OPEN: { label: 'Waiting for driver', tone: 'info', group: 'pending', progress: 0.1 },
   MATCHED: { label: 'Awaiting deposit', tone: 'warning', group: 'active', progress: 0.25 },
   SECURED: { label: 'Paid & secured', tone: 'brand', group: 'active', progress: 0.4 },

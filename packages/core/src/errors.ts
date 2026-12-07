@@ -43,6 +43,8 @@ export const API_ERROR_CODES = [
   "E_VEHICLE_REQUIRED",
   "E_DOCUMENTS_MISSING",
   "E_UNKNOWN_DOCUMENT",
+  "E_DOCUMENTS_REJECTED",
+  "E_NOT_IN_REVIEW",
   "E_POD_REQUIRED",
 
   // Escrow and payments

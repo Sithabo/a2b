@@ -120,8 +120,13 @@ router
             router.get('drivers/:id/documents/:documentId', [controllers.AdminDrivers, 'document'])
             router.post('drivers/:id/review', [controllers.AdminDrivers, 'review'])
             router.get('loads', [controllers.AdminLoads, 'index'])
+            router.get('loads/review-queue', [controllers.AdminLoads, 'reviewQueue'])
             router.get('loads/:id', [controllers.AdminLoads, 'show'])
             router.get('loads/:id/documents/:documentId', [controllers.AdminLoads, 'document'])
+            router.post('loads/:id/documents/:documentId/review', [
+              controllers.AdminLoads,
+              'reviewDocument',
+            ])
             router.get('loads/:id/delivery-photo', [controllers.AdminLoads, 'deliveryPhoto'])
             router.get('users', [controllers.AdminUsers, 'index'])
             router.get('users/:id', [controllers.AdminUsers, 'show'])

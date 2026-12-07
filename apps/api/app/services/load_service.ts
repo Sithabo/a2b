@@ -118,7 +118,11 @@ export async function missingDocuments(load: Load) {
   return required.filter((doc) => !uploaded.has(doc.id))
 }
 
-/** DRAFT → OPEN. Import loads need every required customs document first. */
+/**
+ * Submits a draft. Domestic loads go straight on the board (DRAFT → OPEN).
+ * Imports need every required customs document, then wait for staff to check
+ * them (DRAFT → IN_REVIEW) — unless every document is already approved.
+ */
 export async function publishLoad(shipper: User, loadId: number) {
   return db.transaction(async (trx) => {
     const load = await lockLoad(loadId, trx)
@@ -131,7 +135,24 @@ export async function publishLoad(shipper: User, loadId: number) {
         'E_DOCUMENTS_MISSING'
       )
     }
-    return transition(load, 'OPEN', { actor: 'shipper', actorId: shipper.id }, trx)
+    if (!load.isImport) {
+      return transition(load, 'OPEN', { actor: 'shipper', actorId: shipper.id }, trx)
+    }
+    // missingDocuments() loaded them
+    const rejected = load.documents.filter((d) => d.reviewStatus === 'REJECTED')
+    if (rejected.length) {
+      throw DomainError.invalid(
+        'Replace the documents our team sent back before submitting again',
+        'E_DOCUMENTS_REJECTED'
+      )
+    }
+    const allApproved = load.documents.every((d) => d.reviewStatus === 'APPROVED')
+    return transition(
+      load,
+      allApproved ? 'OPEN' : 'IN_REVIEW',
+      { actor: 'shipper', actorId: shipper.id },
+      trx
+    )
   })
 }
 

@@ -1,6 +1,7 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import drive from '@adonisjs/drive/services/main'
+import LoadDocument from '#models/load_document'
 import { makeLoad, makeUser, dataOf } from '#tests/helpers'
 
 test.group('Loads / customs documents', (group) => {
@@ -48,7 +49,20 @@ test.group('Loads / customs documents', (group) => {
       upload.assertStatus(201)
     }
 
+    // Imports wait off the board until staff approve every document
     ;(await client.post(`/api/v1/loads/${load.id}/publish`).loginAs(shipper)).assertBodyContains({
+      data: { status: 'IN_REVIEW' },
+    })
+    const admin = await makeUser('admin')
+    for (const doc of await LoadDocument.query().where('load_id', load.id)) {
+      ;(
+        await client
+          .post(`/api/v1/admin/loads/${load.id}/documents/${doc.id}/review`)
+          .json({ decision: 'APPROVED' })
+          .loginAs(admin)
+      ).assertStatus(200)
+    }
+    ;(await client.get(`/api/v1/loads/${load.id}`).loginAs(shipper)).assertBodyContains({
       data: { status: 'OPEN' },
     })
 
