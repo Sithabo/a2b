@@ -82,7 +82,10 @@ export async function reviewLoadDocument(
     const rejected = documents.filter((d) => d.reviewStatus === 'REJECTED')
     const actor = { actor: 'system' as const, actorId: reviewer.id }
     if (rejected.length) {
-      const reasons = rejected.map((d) => `${labelOf(load, d.requirementId)}: ${d.reviewNote}`)
+      // Trailing full stops dropped: the SMS joins the reasons into one sentence
+      const reasons = rejected.map(
+        (d) => `${labelOf(load, d.requirementId)}: ${d.reviewNote?.replace(/[.\s]+$/, '')}`
+      )
       // The event note column is short: name the documents; the reasons live on each one
       const sentBack = rejected.map((d) => labelOf(load, d.requirementId)).join(', ')
       await transition(

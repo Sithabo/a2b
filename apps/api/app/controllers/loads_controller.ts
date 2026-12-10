@@ -51,7 +51,8 @@ export default class LoadsController {
     const query = Load.query().preload('escrow').orderBy('id', 'desc')
 
     if (user.role === 'shipper') {
-      query.where('shipper_id', user.id)
+      // Documents feed `customsReview` (which imports were sent back)
+      query.where('shipper_id', user.id).preload('documents')
     } else if (scope === 'board') {
       query.where('market', user.market).where('status', 'OPEN')
     } else if (user.role === 'fleet_owner') {
@@ -78,6 +79,7 @@ export default class LoadsController {
   async show({ auth, params, serialize }: HttpContext) {
     const user = auth.getUserOrFail()
     const load = await findVisible(Number(params.id), user)
+    if (load.isImport && load.shipperId === user.id) await load.load('documents')
     return serialize(
       LoadTransformer.transform(load, { showLocation: await canSeeLocation(load, user) })
     )

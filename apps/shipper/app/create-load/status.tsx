@@ -33,6 +33,8 @@ export default function StatusScreen() {
   const loadId = parseLoadId(trackingId);
   const { data: shipment, isPending, isError } = useShipment(loadId);
   const isSuccess = state === "confirmed";
+  const inReview = shipment?.status === "IN_REVIEW";
+  const isPosted = shipment?.status === "OPEN";
 
   return (
     <View style={styles.container}>
@@ -51,11 +53,21 @@ export default function StatusScreen() {
             tone={isSuccess ? "primary" : "danger"}
             align="center"
           >
-            {isSuccess ? "Load posted" : "Load not posted"}
+            {!isSuccess
+              ? "Load not posted"
+              : inReview
+                ? "Submitted for review"
+                : isPosted
+                  ? "Load posted"
+                  : "Load submitted"}
           </Text>
           <Text tone="secondary" align="center">
             {isSuccess
-              ? `Drivers in ${market.name} can now see your load`
+              ? inReview
+                ? "We’re checking your customs documents. Your load goes live for drivers once they’re approved."
+                : isPosted
+                  ? `Drivers in ${market.name} can now see your load`
+                  : "Check your load details below for the latest status."
               : "We couldn’t post your load. Please try again."}
           </Text>
         </View>

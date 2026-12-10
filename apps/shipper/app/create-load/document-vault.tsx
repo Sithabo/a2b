@@ -397,7 +397,7 @@ export default function DocumentVaultScreen() {
         ]}
       >
         <Button
-          title="Post load"
+          title="Submit for review"
           onPress={handlePostLoad}
           disabled={!isFormValid || isSubmitting}
           loading={isSubmitting}

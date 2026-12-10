@@ -21,6 +21,9 @@ export default class LoadTransformer extends BaseTransformer<Load> {
     const driver = this.resource.$preloaded.driver ? this.resource.driver : null
     const vehicle = this.resource.$preloaded.vehicle ? this.resource.vehicle : null
     const delivery = this.resource.$preloaded.delivery ? this.resource.delivery : null
+    const documents = this.resource.$preloaded.documents ? this.resource.documents : null
+    const countReviews = (status: 'PENDING' | 'APPROVED' | 'REJECTED') =>
+      documents!.filter((d) => d.reviewStatus === status).length
     return {
       ...this.pick(this.resource, [
         'id',
@@ -87,6 +90,18 @@ export default class LoadTransformer extends BaseTransformer<Load> {
       delivery: delivery
         ? { receiverName: delivery.receiverName, deliveredAt: delivery.createdAt }
         : null,
+      /**
+       * Staff review of an import's customs documents, for its shipper (null for
+       * domestic loads and other viewers). A DRAFT with `rejected > 0` was sent back.
+       */
+      customsReview:
+        this.resource.isImport && documents
+          ? {
+              pending: countReviews('PENDING'),
+              approved: countReviews('APPROVED'),
+              rejected: countReviews('REJECTED'),
+            }
+          : null,
       escrow: escrow
         ? {
             status: escrow.status,

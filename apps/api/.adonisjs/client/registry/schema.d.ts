@@ -703,6 +703,18 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_loads_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'admin_loads.review_queue': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/admin/loads/review-queue'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_loads_controller').default['reviewQueue']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_loads_controller').default['reviewQueue']>>>
+    }
+  }
   'admin_loads.show': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/admin/loads/:id'
@@ -725,6 +737,18 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_loads_controller').default['document']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_loads_controller').default['document']>>>
+    }
+  }
+  'admin_loads.review_document': {
+    methods: ["POST"]
+    pattern: '/api/v1/admin/loads/:id/documents/:documentId/review'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/admin').adminDocumentReviewValidator)>>
+      paramsTuple: [ParamValue, ParamValue]
+      params: { id: ParamValue; documentId: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/admin').adminDocumentReviewValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_loads_controller').default['reviewDocument']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_loads_controller').default['reviewDocument']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'admin_loads.delivery_photo': {

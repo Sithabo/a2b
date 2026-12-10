@@ -354,6 +354,12 @@ const routes = {
     tokens: [{"old":"/api/v1/admin/loads","type":0,"val":"api","end":""},{"old":"/api/v1/admin/loads","type":0,"val":"v1","end":""},{"old":"/api/v1/admin/loads","type":0,"val":"admin","end":""},{"old":"/api/v1/admin/loads","type":0,"val":"loads","end":""}],
     types: placeholder as Registry['admin_loads.index']['types'],
   },
+  'admin_loads.review_queue': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/admin/loads/review-queue',
+    tokens: [{"old":"/api/v1/admin/loads/review-queue","type":0,"val":"api","end":""},{"old":"/api/v1/admin/loads/review-queue","type":0,"val":"v1","end":""},{"old":"/api/v1/admin/loads/review-queue","type":0,"val":"admin","end":""},{"old":"/api/v1/admin/loads/review-queue","type":0,"val":"loads","end":""},{"old":"/api/v1/admin/loads/review-queue","type":0,"val":"review-queue","end":""}],
+    types: placeholder as Registry['admin_loads.review_queue']['types'],
+  },
   'admin_loads.show': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/admin/loads/:id',
@@ -365,6 +371,12 @@ const routes = {
     pattern: '/api/v1/admin/loads/:id/documents/:documentId',
     tokens: [{"old":"/api/v1/admin/loads/:id/documents/:documentId","type":0,"val":"api","end":""},{"old":"/api/v1/admin/loads/:id/documents/:documentId","type":0,"val":"v1","end":""},{"old":"/api/v1/admin/loads/:id/documents/:documentId","type":0,"val":"admin","end":""},{"old":"/api/v1/admin/loads/:id/documents/:documentId","type":0,"val":"loads","end":""},{"old":"/api/v1/admin/loads/:id/documents/:documentId","type":1,"val":"id","end":""},{"old":"/api/v1/admin/loads/:id/documents/:documentId","type":0,"val":"documents","end":""},{"old":"/api/v1/admin/loads/:id/documents/:documentId","type":1,"val":"documentId","end":""}],
     types: placeholder as Registry['admin_loads.document']['types'],
+  },
+  'admin_loads.review_document': {
+    methods: ["POST"],
+    pattern: '/api/v1/admin/loads/:id/documents/:documentId/review',
+    tokens: [{"old":"/api/v1/admin/loads/:id/documents/:documentId/review","type":0,"val":"api","end":""},{"old":"/api/v1/admin/loads/:id/documents/:documentId/review","type":0,"val":"v1","end":""},{"old":"/api/v1/admin/loads/:id/documents/:documentId/review","type":0,"val":"admin","end":""},{"old":"/api/v1/admin/loads/:id/documents/:documentId/review","type":0,"val":"loads","end":""},{"old":"/api/v1/admin/loads/:id/documents/:documentId/review","type":1,"val":"id","end":""},{"old":"/api/v1/admin/loads/:id/documents/:documentId/review","type":0,"val":"documents","end":""},{"old":"/api/v1/admin/loads/:id/documents/:documentId/review","type":1,"val":"documentId","end":""},{"old":"/api/v1/admin/loads/:id/documents/:documentId/review","type":0,"val":"review","end":""}],
+    types: placeholder as Registry['admin_loads.review_document']['types'],
   },
   'admin_loads.delivery_photo': {
     methods: ["GET","HEAD"],

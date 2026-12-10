@@ -15,6 +15,7 @@ import {
   AlertTriangle,
 } from "lucide-react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import { SentBackCard } from "@/components/SentBackCard";
 import { TrackingCard } from "@/components/TrackingCard";
 import { ShippingCard } from "@/components/ShippingCard";
 import { ToolCard } from "@/components/ToolCard";
@@ -34,7 +35,7 @@ import {
 } from "@a2b/ui";
 import { cargoLabel, isActiveStatus, statusGroup } from "@a2b/core";
 import { Avatar, QueryFallback } from "@a2b/features";
-import { shipmentRoute, useMyShipments } from "@/lib/loads";
+import { isSentBack, shipmentRoute, useMyShipments } from "@/lib/loads";
 
 const STATUS_FILTERS = [
   { value: "ALL", label: "All" },
@@ -80,7 +81,7 @@ export default function HomeScreen() {
   );
   
   const recentShipments = filteredShipments.filter(
-    (s) => s.status !== "DRAFT"
+    (s) => statusGroup(s.status) !== "draft"
   );
 
   return (
@@ -149,6 +150,9 @@ export default function HomeScreen() {
 
           {/* Top Content inside gradient */}
           <View style={styles.topContent}>
+            {shipments.filter(isSentBack).map((load) => (
+              <SentBackCard key={load.id} load={load} onPress={() => router.push(shipmentRoute(load))} />
+            ))}
             {/* Active Alert Card if draft exists */}
             {draft?.savedAt && (
               <Card
@@ -160,7 +164,7 @@ export default function HomeScreen() {
                 <View style={styles.alertCardHeader}>
                   <AlertTriangle color={colors.accent} size={20} />
                   <Text variant="bodyStrong" color={colors.warning} style={styles.flexShrink}>
-                    ⚠️ Unfinished Import Shipment Detected
+                    Unfinished import shipment
                   </Text>
                 </View>
                 <Text variant="caption" color={tones.warning.fg}>
