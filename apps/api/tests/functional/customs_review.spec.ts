@@ -168,6 +168,13 @@ test.group('Customs review', (group) => {
     assert.equal(rejected.reviewStatus, 'REJECTED')
     assert.equal(rejected.reviewNote, 'The scan is cut off at the bottom')
 
+    // The load itself says it was sent back, in the list and in full
+    const mine = await client.get('/api/v1/loads').qs({ scope: 'mine' }).loginAs(shipper)
+    const row = dataOf(mine).find((l: { id: number }) => l.id === load.id)
+    assert.deepEqual(row.customsReview, { pending: 0, approved: 3, rejected: 1 })
+    const full = await client.get(`/api/v1/loads/${load.id}`).loginAs(shipper)
+    assert.equal(dataOf(full).customsReview.rejected, 1)
+
     // Resubmitting without replacing it is refused
     const early = await client.post(`/api/v1/loads/${load.id}/publish`).loginAs(shipper)
     early.assertStatus(422)

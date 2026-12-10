@@ -10,6 +10,7 @@ import { Clock } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Badge,
+  Card,
   Button,
   colors,
   fontFamily,
@@ -85,6 +86,13 @@ export default function PendingDeliveryScreen() {
           />
         </View>
 
+        {shipment.status === "IN_REVIEW" && (
+          <Card style={styles.reviewCard}>
+            <Text variant="h3">Checking your documents</Text>
+            <Text tone="secondary">A2B is checking your customs documents. Your load goes live for drivers once they’re approved. We’ll text you if anything needs fixing.</Text>
+          </Card>
+        )}
+
         {/* Receipt Card Wrapper */}
         <View style={styles.receiptWrapper}>
           {/* Main Card Content */}
@@ -117,7 +125,7 @@ export default function PendingDeliveryScreen() {
                 <Text variant="bodyStrong">{trackingLabel(shipment)}</Text>
               </View>
               <View style={styles.metaRow}>
-                <Text variant="body" tone="secondary">Date Posted:</Text>
+                <Text variant="body" tone="secondary">{shipment.status === "IN_REVIEW" ? "Date submitted:" : "Date posted:"}</Text>
                 <Text variant="bodyStrong">{formatMarketTime(shipment.createdAt, market, "date")}</Text>
               </View>
               <View style={styles.metaRow}>
@@ -183,6 +191,7 @@ export default function PendingDeliveryScreen() {
 }
 
 const styles = StyleSheet.create({
+  reviewCard: { marginHorizontal: layout.gutter, marginTop: spacing.lg, gap: spacing.sm },
   container: {
     flex: 1,
     backgroundColor: colors.background,

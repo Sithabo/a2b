@@ -55,23 +55,6 @@ export function parseLoadId(param: string | string[] | undefined): number | unde
   return Number.isInteger(id) && id > 0 ? id : undefined;
 }
 
-/** Which screen shows a shipment best, given where it is in its lifecycle. */
-export function shipmentRoute(load: Pick<Load, "id" | "status">) {
-  const params = { trackingId: String(load.id) };
-  switch (load.status) {
-    case "MATCHED":
-      return { pathname: "/match-pay/driver-found" as const, params };
-    case "SECURED":
-    case "IN_TRANSIT":
-    case "DELIVERED":
-      return { pathname: "/active-delivery" as const, params };
-    case "COMPLETED":
-      return { pathname: "/official-receipt" as const, params };
-    default:
-      return { pathname: "/pending-delivery" as const, params };
-  }
-}
-
 /** What the create-load wizard collects; also what an unfinished import draft keeps. */
 export interface NewLoadInput {
   pickup: LocationData | null;
@@ -117,4 +100,14 @@ export function uploadLoadDocument(
   file: { uri: string; name: string; mimeType?: string }
 ) {
   return session.upload(`loads/${loadId}/documents`, { requirementId }, file);
+}
+
+export { isSentBack, shipmentRoute } from "./load-routing.ts";
+
+export function useLoadDocuments(id: number | undefined, enabled = true) {
+  return useQuery({
+    queryKey: [...loadKeys.detail(id ?? 0), "documents"],
+    enabled: !!id && enabled,
+    queryFn: async () => (await api.loadDocuments.index({ params: { id: id! } })).data,
+  });
 }

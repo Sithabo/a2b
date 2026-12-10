@@ -83,8 +83,10 @@ export interface ApiDefinition {
   }
   adminLoads: {
     index: typeof routes['admin_loads.index']
+    reviewQueue: typeof routes['admin_loads.review_queue']
     show: typeof routes['admin_loads.show']
     document: typeof routes['admin_loads.document']
+    reviewDocument: typeof routes['admin_loads.review_document']
     deliveryPhoto: typeof routes['admin_loads.delivery_photo']
   }
   adminUsers: {

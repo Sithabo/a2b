@@ -15,19 +15,31 @@ export function DocumentRow({
   file,
   onServer,
   onPress,
+  reviewStatus,
+  reviewNote,
+  originalName,
 }: {
   document: LoadDocumentRequirement;
   file?: DraftDocument | null;
   onServer: boolean;
-  onPress: () => void;
+  onPress?: () => void;
+  reviewStatus?: "PENDING" | "APPROVED" | "REJECTED";
+  reviewNote?: string | null;
+  originalName?: string;
 }) {
   const uploaded = !!file || onServer;
   const serverOnly = onServer && !file;
+  const reviewLabel =
+    reviewStatus === "APPROVED"
+      ? "Approved"
+      : reviewStatus === "REJECTED"
+        ? "Sent back"
+        : "Ready to submit";
   return (
     <View style={styles.section}>
       <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${document.label}, ${uploaded ? "uploaded" : "missing"}${serverOnly ? "" : file ? ", document actions" : ", add document"}`}
+        accessibilityRole={serverOnly ? undefined : "button"}
+        accessibilityLabel={`${document.label}, ${reviewStatus ? reviewLabel : uploaded ? "uploaded" : "missing"}${serverOnly ? "" : file ? ", document actions" : ", add document"}${reviewStatus === "REJECTED" && reviewNote ? `. ${reviewNote}` : ""}${originalName ? `. ${originalName}` : ""}`}
         accessibilityState={{ disabled: serverOnly }}
         disabled={serverOnly}
         onPress={onPress}
@@ -44,9 +56,25 @@ export function DocumentRow({
             </Text>
           )}
           <Badge
-            label={uploaded ? "Uploaded" : "Missing"}
-            tone={uploaded ? "success" : "neutral"}
+            label={
+              reviewStatus ? reviewLabel : uploaded ? "Uploaded" : "Missing"
+            }
+            tone={
+              reviewStatus === "REJECTED"
+                ? "danger"
+                : reviewStatus === "PENDING"
+                  ? "info"
+                  : uploaded
+                    ? "success"
+                    : "neutral"
+            }
           />
+          {reviewStatus === "REJECTED" && (
+            <Text variant="bodyStrong" tone="danger">
+              {reviewNote ||
+                "Please replace this document with a clear, valid copy."}
+            </Text>
+          )}
           {file ? (
             <Text variant="caption" tone="secondary">
               {file.name}
@@ -54,7 +82,10 @@ export function DocumentRow({
             </Text>
           ) : (
             <Text variant="caption" tone="secondary">
-              {serverOnly ? "Already uploaded to A2B" : "Tap to add a document"}
+              {originalName ??
+                (serverOnly
+                  ? "Already uploaded to A2B"
+                  : "Tap to add a document")}
             </Text>
           )}
         </View>

@@ -1,16 +1,21 @@
 import React, { useState } from "react";
 import { Modal, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useQuery } from "@tanstack/react-query";
 import { FileText, X } from "lucide-react-native";
 import { getMarket } from "@a2b/core";
 import type { Data } from "@a2b/api-client";
 import { AuthImage } from "@a2b/features";
-import { Card, colors, IconButton, layout, palette, radius, spacing, Text } from "@a2b/ui";
-import { api } from "@/lib/session";
-import { loadKeys, type Load } from "@/lib/loads";
+import { Badge, Card, colors, IconButton, layout, palette, radius, spacing, Text } from "@a2b/ui";
+import { useLoadDocuments, type Load } from "@/lib/loads";
 
 type LoadDocument = Data.LoadDocument;
+
+/** How each staff review state reads on a document row. */
+const REVIEW_BADGES = {
+  PENDING: { label: "In review", tone: "info" },
+  APPROVED: { label: "Approved", tone: "success" },
+  REJECTED: { label: "Sent back", tone: "danger" },
+} as const;
 
 /** "820 KB", "1.4 MB" */
 function sizeLabel(bytes: number) {
@@ -33,11 +38,7 @@ export function LoadDocuments({
   const insets = useSafeAreaInsets();
   const [viewing, setViewing] = useState<{ doc: LoadDocument; label: string } | null>(null);
 
-  const { data: documents } = useQuery({
-    queryKey: [...loadKeys.detail(load.id), "documents"],
-    enabled: load.isImport,
-    queryFn: async () => (await api.loadDocuments.index({ params: { id: load.id } })).data,
-  });
+  const { data: documents } = useLoadDocuments(load.id, load.isImport);
 
   if (!load.isImport || !documents?.length) return null;
 
@@ -76,6 +77,10 @@ export function LoadDocuments({
                 <Text variant="caption" tone="muted" numberOfLines={1}>
                   {isImage ? doc.originalName : `PDF · ${doc.originalName}`} · {sizeLabel(doc.sizeBytes)}
                 </Text>
+                <Badge {...REVIEW_BADGES[doc.reviewStatus]} />
+                {doc.reviewStatus === "REJECTED" && doc.reviewNote && (
+                  <Text variant="bodySm" tone="danger">{doc.reviewNote}</Text>
+                )}
               </View>
             </Pressable>
           );
